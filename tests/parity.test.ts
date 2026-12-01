@@ -244,7 +244,9 @@ describe('Pack image formats, scale and names', () => {
     const metadata = JSON.parse(await readFile(path.join(cwd, 'output/atlas.json'), 'utf8'));
     expect(metadata.meta.image).toBe('atlas.webp');
     expect(metadata.frames.unit.sourceSize).toEqual({ w: 2, h: 2 });
-    expect((await sharp(path.join(cwd, 'output/atlas.webp')).metadata()).format).toBe('webp');
+    // Pass a buffer so libvips cannot retain a Windows lock on the fixture.
+    const image = await readFile(path.join(cwd, 'output/atlas.webp'));
+    expect((await sharp(image).metadata()).format).toBe('webp');
   });
 
   it('rejects collisions introduced by frame name options', async () => {
