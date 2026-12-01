@@ -23,12 +23,14 @@ JSON 配置示例：
     "trim": true,
     "rotate": false,
     "extrude": 1,
-    "padding": 2
+    "padding": 2,
+    "textureFormat": "webp",
+    "removeFileExtension": true
   }
 }
 ```
 
-显式命令行参数覆盖配置。配置中的 inputs/outDir 相对于配置文件；命令行输入和 --out-dir 相对于 cwd。glob 建议加引号。输入保留相对目录和文件扩展名作为 frame id，重叠 glob 的同一文件只加载一次。
+显式命令行参数覆盖配置。配置中的 inputs/outDir 相对于配置文件；命令行输入和 --out-dir 相对于 cwd。glob 建议加引号。输入默认保留相对目录和文件扩展名作为 frame id，重叠 glob 的同一文件只加载一次。
 
 首期不执行 JS/TS 配置。--dry-run 执行完整处理但不写文件；--json 的 stdout 为单个 JSON 对象，错误诊断写 stderr。
 
@@ -36,21 +38,26 @@ JSON 配置示例：
 
 ## Atlas 选项
 
-| 字段               | 默认值    | 语义                                              |
-| ------------------ | --------- | ------------------------------------------------- |
-| name               | atlas     | 可跨平台使用的 ASCII 文件名主体，不含路径         |
-| maxWidth/maxHeight | 2048/2048 | 每页上限；整数 1–8192                             |
-| packMode           | best      | best 多策略及尺寸搜索；fast 使用旧版单次 BSSF     |
-| fixedSize          | false     | 固定为上限尺寸                                    |
-| powerOfTwo         | false     | 两个维度分别为 2 的幂，上限向下取可用幂           |
-| square             | false     | 正方形；可用最大边取两个上限的较小值              |
-| trim               | true      | 以 alpha 严格大于阈值的像素求裁边框               |
-| alphaThreshold     | 0         | 0–255；不改变裁边框内部像素，框外被丢弃           |
-| rotate             | false     | 允许将精灵顺时针旋转 90°                          |
-| deduplicate        | true      | 预处理后按尺寸及完整 RGBA 去重，保留别名          |
-| extrude            | 1         | 向外复制边缘和角像素，不计入 frame                |
-| padding            | 2         | 两块 extrude 后区域之间的最小空隙，无尾部强制间距 |
-| border             | 0         | 图集内容与画布四边的最小留白                      |
+| 字段                | 默认值    | 语义                                              |
+| ------------------- | --------- | ------------------------------------------------- |
+| textureFormat       | png       | `png`、`jpg`（也接受 `jpeg`）、`webp`             |
+| removeFileExtension | false     | 移除精灵名称的最后一个扩展名                      |
+| prependFolderName   | true      | 保留相对目录前缀                                  |
+| suffix              | -         | 多页文件名中，主体与编号之间的分隔符              |
+| suffixInitialValue  | 0         | 多页起始编号                                      |
+| name                | atlas     | 可跨平台使用的 ASCII 文件名主体，不含路径         |
+| maxWidth/maxHeight  | 2048/2048 | 每页上限；整数 1–8192                             |
+| packMode            | best      | best 多策略及尺寸搜索；fast 使用旧版单次 BSSF     |
+| fixedSize           | false     | 固定为上限尺寸                                    |
+| powerOfTwo          | false     | 两个维度分别为 2 的幂，上限向下取可用幂           |
+| square              | false     | 正方形；可用最大边取两个上限的较小值              |
+| trim                | true      | 以 alpha 严格大于阈值的像素求裁边框               |
+| alphaThreshold      | 0         | 0–255；不改变裁边框内部像素，框外被丢弃           |
+| rotate              | false     | 允许将精灵顺时针旋转 90°                          |
+| deduplicate         | true      | 预处理后按尺寸及完整 RGBA 去重，保留别名          |
+| extrude             | 1         | 向外复制边缘和角像素，不计入 frame                |
+| padding             | 2         | 两块 extrude 后区域之间的最小空隙，无尾部强制间距 |
+| border              | 0         | 图集内容与画布四边的最小留白                      |
 
 fixedSize + square 要求两个上限相等；fixedSize + powerOfTwo 要求固定尺寸本身为幂。不能容纳的精灵抛 IMAGE_TOO_LARGE，不会丢失。
 
@@ -66,15 +73,50 @@ best 使用确定的候选评分工作量预算；数量较多时可能耗尽预
 
 ## 模型与导出
 
-core 的 frame 使用实际图集矩形宽高；rotated=true 时物理宽高交换。spriteSourceSize 描述未旋转裁边区域，sourceSize 描述原图。
+core 的 frame 使用实际图集矩形宽高，rotated=true 时物理宽高交换。旋转默认为顺时针，Spine 打包用逆时针。spriteSourceSize 描述未旋转裁边区域，sourceSize 描述原图。
 
 JSON Hash、JSON Array 导出遵循 TexturePacker 的逻辑宽高约定：rotated=true 时描述中的 frame.w/h 为未旋转宽高。需要据 rotated 交换，才能获得物理采样范围。
 
 Phaser 4 导出不允许旋转。已在 Phaser 4.2.1 的真实 WebGL 渲染中验证：旋转元数据能被加载，但采样像素不正确。因此 SDK 对 format=phaser4 + rotate=true 明确报 INVALID_OPTIONS；core 导出器也拒绝包含已旋转帧的 Phaser 输出。不要通过通用 JSON 格式绕过此限制后加载到 Phaser。
 
-单页 PNG 使用 name.png，多页使用 name-0.png、name-1.png。JSON Hash/Array 每页一个同名 JSON；Phaser 4 为一个 name.json，textures 中引用所有页，使用 this.load.multiatlas 加载。
+默认单页 PNG 使用 name.png，多页使用 name-0.png、name-1.png。更换图片格式、分页分隔符或起始编号后，描述文件引用随之更新。命名变换冲突时报 DUPLICATE_ID。JSON Hash/Array 每页一个同名 JSON；Phaser 4 为一个 name.json，textures 中引用所有页，使用 this.load.multiatlas 加载。
 
-SDK format 还可传入 `(pages, name) => OutputFile[]` 自定义描述文件导出函数。CLI 接受 json-hash、json-array、phaser4、phaser3、pixijs、cocos2d 六个内置格式。自定义输出文件必须是平铺的安全文件名，不能含目录。
+SDK format 还可传入 `(pages, name) => OutputFile[]` 自定义描述文件导出函数。CLI 和 SDK 支持下表列出的格式。自定义输出文件必须是平铺的安全文件名，不能含目录。
+
+| 格式                                           | 描述文件                                |
+| ---------------------------------------------- | --------------------------------------- |
+| `phaser4`、`phaser3`                           | 多页 JSON                               |
+| `phaser-hash`、`phaser-array`                  | 每页 JSON Hash / Array                  |
+| `json-hash`、`json-array`、`pixijs`、`egret2d` | 每页 JSON                               |
+| `cocos2d`、`uikit`                             | 每页 plist                              |
+| `xml`、`starling`                              | 每页 XML                                |
+| `css`、`old-css`                               | 每页 CSS                                |
+| `godot-atlas`、`godot-tileset`                 | 每页 .tpsheet / .tpset，需对应导入插件  |
+| `spine`                                        | 多页 .atlas                             |
+| `unity3d`                                      | 每页 .tpsheet（TexturePacker Importer） |
+| `unreal`                                       | 每页 .paper2dsprites                    |
+
+`old-css` 和 `egret2d` 打包时关闭裁边。Phaser、Godot、UIKit、Unity、旧版 CSS 和 Egret 的导出要求关闭旋转。直接通过 core 导出已排好的旋转帧到 Spine 时，打包需传入 `counterclockwise: true`。新增引擎格式按文件结构验证，编辑器和运行时的接入验证范围见 [Framework integration](frameworks.md)。
+
+## 图片格式和缩放
+
+Node SDK 在 pack 请求顶层接受 `scale`（默认 1）和 `scaleMethod`（默认 `BILINEAR`）。也可在 JSON 配置顶层设置，或用 `--scale` 和 `--scale-method` 覆盖。采样方式包括 `BILINEAR`、`NEAREST_NEIGHBOR`、`BICUBIC`、`HERMITE`、`BEZIER`。逐张缩放，尺寸四舍五入且至少为 1 像素，然后裁边、去重和打包。原图任一边只有 1 像素时，三种三次插值回退到双线性。尺寸限制、间距和像素坐标以最终输出为准。
+
+纹理格式使用 `atlas.textureFormat` 或 `--texture-format`。PNG 为默认，WebP 使用无损编码，JPEG 以黑色合成透明区域。输入按内容识别静态 PNG、JPEG、WebP。改用其他格式前，请确认加载侧支持对应编码。
+
+## 拆图
+
+```sh
+npx @spritecrate/cli split dist/atlas/game.json --out-dir dist/sprites
+npx @spritecrate/cli split legacy.xml --image legacy.png --keep-trim
+npx @spritecrate/cli split sheet.png --width 32 --height 32 --padding 1
+```
+
+支持 JSON Hash / Array、Phaser 多页 JSON、PixiJS 关联页、Free Texture Packer XML、Starling XML、UIKit plist、Cocos format 3 plist 和 Spine atlas。默认按描述文件引用读取图片，路径相对于描述文件；单页可用 `--image` 指定图片。在缺少描述文件时用固定网格，`--padding` 为每格每侧的空隙，右边和底部的不足一格区域会跳过。
+
+默认按源尺寸和裁边偏移还原透明留白，`--keep-trim` 只输出裁边后的像素。产物为平铺的 PNG，路径分隔符与不适合做文件名的字符会作百分号转义。CLI 默认写入 `dist/sprites`，支持 `--dry-run` 和 `--json`。拆图与打包分别管理产物。
+
+SDK 对应 `split({ atlas, image?, cwd?, keepTrim? })` 或 `split({ image, grid: { width, height, padding? } })`。返回 `{ files, report }`，可交给 `writeOutput(files, { directory, kind: 'sprites' })`。
 
 ## PixiJS 与 Cocos
 
@@ -92,9 +134,9 @@ writeOutput 使用锁、暂存文件、备份及 manifest。它拒绝覆盖非�
 
 ## 限制与兼容
 
-- 仅静态 PNG 输入和 PNG 输出，统一为直通 alpha 的 sRGB RGBA。
+- 解码统一为直通 alpha 的 sRGB RGBA。拆图输出 PNG。
 - 每个输入或输出页最多 16,777,216 像素；输入总像素和输出总像素分别最多 67,108,864；每次最多 10,000 个精灵。
-- 图片解码和编码顺序执行，尚无 watch、增量缓存、Worker 池和缩放。
+- 图片解码和编码顺序执行，尚无 watch、增量缓存、Worker 池。
 - 固定输入、配置和版本环境下排布及输出稳定；不保证不同原生编码器环境下 PNG 字节一致。
 - 不读取上游 GUI 工程，不承诺旧 SDK 配置或布局逐字节兼容。
 - ESM-only；CommonJS 调用方可使用动态 import。

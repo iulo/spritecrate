@@ -1,8 +1,13 @@
-import { AtlasError } from './model.js';
+import { AtlasError, MAX_SPRITES, TEXTURE_FORMATS } from './model.js';
 import type { AtlasOptions, ResolvedOptions } from './model.js';
 
 const defaults: ResolvedOptions = {
   name: 'atlas',
+  suffix: '-',
+  suffixInitialValue: 0,
+  removeFileExtension: false,
+  prependFolderName: true,
+  textureFormat: 'png',
   maxWidth: 2048,
   maxHeight: 2048,
   packMode: 'best',
@@ -27,6 +32,22 @@ export function resolveOptions(options: AtlasOptions = {}): ResolvedOptions {
       throw new AtlasError('INVALID_OPTIONS', `Unknown atlas option: ${key}`);
   }
   const resolved = { ...defaults, ...options };
+  if (!TEXTURE_FORMATS.includes(resolved.textureFormat))
+    throw new AtlasError('INVALID_OPTIONS', 'textureFormat must be png, jpg or webp');
+  if (typeof resolved.suffix !== 'string' || !/^[a-zA-Z0-9._-]*$/.test(resolved.suffix))
+    throw new AtlasError(
+      'INVALID_OPTIONS',
+      'suffix must contain only portable filename characters',
+    );
+  if (
+    !Number.isSafeInteger(resolved.suffixInitialValue) ||
+    resolved.suffixInitialValue < 0 ||
+    resolved.suffixInitialValue > Number.MAX_SAFE_INTEGER - MAX_SPRITES
+  )
+    throw new AtlasError(
+      'INVALID_OPTIONS',
+      'suffixInitialValue must be a nonnegative safe page index',
+    );
   if (resolved.packMode !== 'fast' && resolved.packMode !== 'best')
     throw new AtlasError('INVALID_OPTIONS', 'packMode must be fast or best');
   for (const key of [
@@ -51,6 +72,8 @@ export function resolveOptions(options: AtlasOptions = {}): ResolvedOptions {
     'trim',
     'deduplicate',
     'rotate',
+    'removeFileExtension',
+    'prependFolderName',
   ] as const) {
     if (typeof resolved[key] !== 'boolean')
       throw new AtlasError('INVALID_OPTIONS', `${key} must be boolean`);
@@ -77,6 +100,7 @@ export function resolveOptions(options: AtlasOptions = {}): ResolvedOptions {
   ) {
     throw new AtlasError('INVALID_OPTIONS', 'Fixed dimensions must be powers of two');
   }
+  if (resolved.textureFormat === 'jpeg') resolved.textureFormat = 'jpg';
   return resolved;
 }
 

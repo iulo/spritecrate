@@ -15,7 +15,7 @@ const result = pack({
 const descriptions = exportAtlas(result.pages, 'phaser4');
 ```
 
-Pages contain raw RGBA bytes. Use @spritecrate/node for PNG codecs and file input.
+Pages contain raw RGBA bytes. Use @spritecrate/node for PNG, JPEG, and WebP codecs and file input.
 
 ## Documentation
 
@@ -31,4 +31,7 @@ MIT © 2026 [iulo](https://github.com/iulo).
 
 ## Export targets
 
-Built-in formats: `phaser4` (primary), `phaser3`, `pixijs`, `cocos2d`, `json-hash`, and `json-array`. Phaser and PixiJS have WebGL rendering checks; Cocos plist has metadata/pixel reconstruction tests, with editor/runtime validation pending. See the [framework guide](https://github.com/iulo/spritecrate/blob/main/docs/frameworks.md).
+Built-in exporters include Phaser 4/3, PixiJS, Cocos, Godot, Spine, Unity, Unreal Paper2D, Starling, UIKit, Egret, JSON, XML, and CSS. See the [format and option list](https://github.com/iulo/spritecrate/blob/main/docs/configuration.md). Phaser and PixiJS have WebGL rendering checks; Cocos plist has metadata/pixel reconstruction tests, with editor/runtime validation pending. See the [framework guide](https://github.com/iulo/spritecrate/blob/main/docs/frameworks.md).
+
+`split({ pages })` reconstructs RGBA sprites from packed pages, including crop offsets and rotation.
+`split({ image, grid: { width: 32, height: 32 } })` extracts cells from a raw RGBA image.

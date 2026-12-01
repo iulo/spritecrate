@@ -4,7 +4,7 @@
 
 面向 JavaScript 项目的纹理图集打包工具，提供 SDK 和命令行支持。
 
-将多张 PNG 合并为图集，生成 Phaser 4、PixiJS 和 Cocos 的描述文件，适合接入游戏资源构建流程。
+将 PNG、JPEG、WebP 散图合并为图集，生成 Phaser 4、PixiJS 和 Cocos 的描述文件，适合接入游戏资源构建流程。
 
 <p>
   <a href="https://phaser.io/"><img src="docs/assets/frameworks/phaser.png" alt="Phaser 4" height="48"></a>&nbsp;&nbsp;&nbsp;
@@ -29,7 +29,7 @@
 | **PixiJS**                    | `pixijs`  | 支持     | 8.23.0 · WebGL 逐像素对比                                         |
 | **Cocos Creator / Cocos2d-x** | `cocos2d` | 已导出   | plist 格式 3 · 元数据解析与像素还原测试；编辑器及运行时实测待完成 |
 
-以上导出均支持多页和透明裁边。PixiJS 自动加载关联页；Cocos 每页输出一组同名 PNG/plist。自研加载器还可使用通用 `json-hash`、`json-array`。
+以上导出均支持多页和透明裁边。PixiJS 自动加载关联页；Cocos 每页输出一组同名图片和 plist。自研加载器还可使用通用 `json-hash`、`json-array`。
 
 加载示例和验证边界见[框架集成文档](docs/frameworks.md)。[图标来源及许可](docs/assets/frameworks/README.md)。
 
@@ -62,6 +62,15 @@ npx @spritecrate/cli pack "assets/**/*.png" \
   --name characters \
   --format phaser4
 ```
+
+从现有图集还原散图，或按 32 × 32 网格切图：
+
+```sh
+npx @spritecrate/cli split dist/atlas/characters.json --out-dir dist/sprites
+npx @spritecrate/cli split sheet.png --width 32 --height 32 --out-dir dist/tiles
+```
+
+`--keep-trim` 按裁边后的尺寸输出。打包支持 `--scale`、`--scale-method`、`--texture-format` 和 `--remove-file-extension`。除 Phaser 4/3、PixiJS 和 Cocos 外，还可导出 Godot、Spine、Unity、Unreal Paper2D、Starling、UIKit、Egret、XML 和 CSS。完整选项见[配置文档](docs/configuration.md)。
 
 也可以使用 JSON 配置文件：
 
@@ -113,7 +122,7 @@ const result = await pack({
 await writeOutput(result.files, { directory: 'dist/atlas' });
 ```
 
-`pack()` 返回产物内容和统计信息，`writeOutput()` 负责写入文件。也可以通过 `{ id, data: Uint8Array }` 直接传入 PNG 字节。
+`pack()` 返回产物内容和统计信息，`writeOutput()` 负责写入文件。也可以通过 `{ id, data: Uint8Array }` 直接传入 PNG、JPEG 或 WebP 字节。
 
 完整示例见 [examples/node-basic.mjs](examples/node-basic.mjs)。
 
@@ -166,9 +175,9 @@ Phaser 4 是主要目标，保留 `phaser3` 导出选项用于兼容。
 
 ## 支持范围
 
-- 当前支持静态 PNG 输入和 PNG 输出。
+- PNG 和无损 WebP 保留透明通道，JPEG 输出将透明区域合成到黑色背景上。
 - 通用 core/JSON 支持旋转；Phaser 4/3 导出禁止旋转，因为 Phaser 4.2.1 的实测渲染存在采样错误。
-- 暂不提供 GUI、watch、缩放或上游 GUI 工程文件迁移。
+- 暂不提供 GUI、watch 或上游 GUI 工程文件迁移。
 
 输出目录由清单跟踪，已有的无关文件或被手工修改过的同名文件不会被覆盖。详细行为和资源限制见[配置文档](docs/configuration.md)。
 

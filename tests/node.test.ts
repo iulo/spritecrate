@@ -66,10 +66,10 @@ describe('Node SDK', () => {
     await expect(
       pack({ inputs: [{ id: 'bad', data: new Uint8Array([1, 2]) }] }),
     ).rejects.toMatchObject({ code: 'DECODE_FAILED', details: { id: 'bad' } });
-    const jpg = await sharp({ create: { width: 1, height: 1, channels: 3, background: 'red' } })
-      .jpeg()
+    const gif = await sharp({ create: { width: 1, height: 1, channels: 3, background: 'red' } })
+      .gif()
       .toBuffer();
-    await expect(pack({ inputs: [{ id: 'jpg', data: jpg }] })).rejects.toMatchObject({
+    await expect(pack({ inputs: [{ id: 'gif', data: gif }] })).rejects.toMatchObject({
       code: 'INVALID_INPUT',
     });
   });

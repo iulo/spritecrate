@@ -1,6 +1,6 @@
 # @spritecrate/cli
 
-Pack PNG sprites into texture atlases and JSON metadata from the command line.
+Pack sprites into PNG, JPEG, or WebP texture atlases and engine metadata from the command line.
 
 ```bash
 npm install --save-dev @spritecrate/cli
@@ -29,4 +29,9 @@ MIT © 2026 [iulo](https://github.com/iulo).
 
 ## Export targets
 
-Built-in formats: `phaser4` (primary), `phaser3`, `pixijs`, `cocos2d`, `json-hash`, and `json-array`. Phaser and PixiJS have WebGL rendering checks; Cocos plist has metadata/pixel reconstruction tests, with editor/runtime validation pending. See the [framework guide](https://github.com/iulo/spritecrate/blob/main/docs/frameworks.md).
+Built-in exporters include Phaser 4/3, PixiJS, Cocos, Godot, Spine, Unity, Unreal Paper2D, Starling, UIKit, Egret, JSON, XML, and CSS. See the [format and option list](https://github.com/iulo/spritecrate/blob/main/docs/configuration.md). Phaser and PixiJS have WebGL rendering checks; Cocos plist has metadata/pixel reconstruction tests, with editor/runtime validation pending. See the [framework guide](https://github.com/iulo/spritecrate/blob/main/docs/frameworks.md).
+
+```sh
+npx @spritecrate/cli split dist/atlas/game.json --out-dir dist/sprites
+npx @spritecrate/cli split grid.png --width 32 --height 32 --out-dir dist/tiles
+```

@@ -4,7 +4,7 @@ English | [简体中文](README_CN.md)
 
 A texture atlas packer for JavaScript projects, with a Node.js SDK and CLI.
 
-Combine PNG sprites into texture atlases and export metadata for Phaser 4, PixiJS, and Cocos. Use it in your asset pipeline or work directly with RGBA pixels through the standalone core.
+Combine PNG, JPEG, and WebP sprites into texture atlases and export metadata for Phaser 4, PixiJS, and Cocos. Use it in your asset pipeline or work directly with RGBA pixels through the standalone core.
 
 <p>
   <a href="https://phaser.io/"><img src="docs/assets/frameworks/phaser.png" alt="Phaser 4" height="48"></a>&nbsp;&nbsp;&nbsp;
@@ -16,7 +16,8 @@ Combine PNG sprites into texture atlases and export metadata for Phaser 4, PixiJ
 
 - **Atlas packing** — five MaxRects strategies, automatic size search, multiple pages, fixed sizes, power-of-two dimensions, and square atlases.
 - **Sprite processing** — transparent trimming, deduplication, optional 90° rotation, and edge extrusion.
-- **Export formats** — Phaser 4/3, PixiJS multipack JSON, Cocos plist, generic JSON Hash/Array, and custom SDK exporters.
+- **Export formats** — Phaser 4/3, PixiJS, Cocos, Godot, Spine, Unity, Unreal Paper2D, Starling, UIKit, Egret, XML, CSS, JSON, and custom SDK exporters.
+- **Split and resize** — Extract sprites from atlas metadata or a fixed grid, resize sprites before packing, and control frame and page names.
 - **Build integration** — CLI, JSON configuration, dry runs, and machine-readable results.
 - **TypeScript support** — type declarations and a core package with no Node.js or DOM dependencies.
 
@@ -29,7 +30,7 @@ Combine PNG sprites into texture atlases and export metadata for Phaser 4, PixiJ
 | **PixiJS**                    | `pixijs`  | Supported      | 8.23.0 · WebGL pixel comparison                                                             |
 | **Cocos Creator / Cocos2d-x** | `cocos2d` | Exported       | plist format 3 · metadata and pixel reconstruction tests; editor/runtime validation pending |
 
-All targets support multiple pages and transparent trimming. PixiJS loads related pages automatically; Cocos emits one PNG/plist pair per page. Generic `json-hash` and `json-array` output is also available for custom loaders.
+All targets support multiple pages and transparent trimming. PixiJS loads related pages automatically; Cocos emits one image/plist pair per page. Generic `json-hash` and `json-array` output is also available for custom loaders.
 
 See [framework integration](docs/frameworks.md) for loading examples and validation scope. [Logo sources and licenses](docs/assets/frameworks/README.md).
 
@@ -62,6 +63,15 @@ npx @spritecrate/cli pack "assets/**/*.png" \
   --name characters \
   --format phaser4
 ```
+
+Split an existing atlas, or cut an image into 32 × 32 cells:
+
+```sh
+npx @spritecrate/cli split dist/atlas/characters.json --out-dir dist/sprites
+npx @spritecrate/cli split sheet.png --width 32 --height 32 --out-dir dist/tiles
+```
+
+Use `--keep-trim` to extract cropped frames. Pack options include `--scale`, `--scale-method`, `--texture-format`, and `--remove-file-extension`. See the [configuration reference](docs/configuration.md) for format names and options.
 
 You can also use a JSON configuration file:
 
@@ -113,7 +123,7 @@ const result = await pack({
 await writeOutput(result.files, { directory: 'dist/atlas' });
 ```
 
-`pack()` returns output files and statistics. `writeOutput()` writes those files to disk. You can also pass PNG bytes as `{ id, data: Uint8Array }`.
+`pack()` returns output files and statistics. `writeOutput()` writes those files to disk. You can also pass encoded PNG, JPEG, or WebP bytes as `{ id, data: Uint8Array }`.
 
 See [examples/node-basic.mjs](examples/node-basic.mjs) for a complete example.
 
@@ -166,9 +176,9 @@ Phaser 4 is the primary target. The `phaser3` export remains available for compa
 
 ## Limitations
 
-- Static PNG input and PNG output.
+- PNG and lossless WebP preserve alpha. JPEG output composites transparency onto black.
 - The core and generic JSON exporters support rotation. Phaser 4/3 exports reject it because testing with Phaser 4.2.1 showed incorrect rendering of rotated frames.
-- No GUI, watch mode, scaling, or migration of upstream GUI project files yet.
+- No GUI, watch mode, or migration of upstream GUI project files yet.
 
 Output files are tracked in a manifest. Unrelated files and manually edited files are not overwritten. See the [configuration reference](docs/configuration.md) for output behavior and resource limits.
 

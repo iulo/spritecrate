@@ -20,6 +20,11 @@ export interface Size {
 
 export interface AtlasOptions {
   name?: string;
+  suffix?: string;
+  suffixInitialValue?: number;
+  removeFileExtension?: boolean;
+  prependFolderName?: boolean;
+  textureFormat?: TextureFormat;
   maxWidth?: number;
   maxHeight?: number;
   /** best searches sizes and heuristics; fast preserves the single-pass BSSF layout. */
@@ -42,7 +47,7 @@ export interface Frame {
   id: string;
   /** Physical rectangle on the atlas; excludes extrusion. */
   frame: Rect;
-  /** Clockwise 90 degrees, if true. */
+  /** 90 degrees in the page rotation direction, clockwise by default. */
   rotated: boolean;
   trimmed: boolean;
   sourceSize: Size;
@@ -55,6 +60,7 @@ export interface AtlasPage {
   height: number;
   pixels: Uint8Array;
   frames: Frame[];
+  counterclockwise?: boolean;
 }
 
 export interface Report {
@@ -76,6 +82,9 @@ export interface OutputFile {
   data: Uint8Array;
 }
 
+export const TEXTURE_FORMATS = ['png', 'jpg', 'webp', 'jpeg'] as const;
+export type TextureFormat = (typeof TEXTURE_FORMATS)[number];
+
 export const EXPORT_FORMATS = [
   'json-hash',
   'json-array',
@@ -83,6 +92,19 @@ export const EXPORT_FORMATS = [
   'phaser3',
   'pixijs',
   'cocos2d',
+  'phaser-hash',
+  'phaser-array',
+  'xml',
+  'starling',
+  'css',
+  'old-css',
+  'godot-atlas',
+  'godot-tileset',
+  'spine',
+  'unreal',
+  'uikit',
+  'unity3d',
+  'egret2d',
 ] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 export type Exporter = (pages: readonly AtlasPage[], name: string) => OutputFile[];

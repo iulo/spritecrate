@@ -20,6 +20,7 @@ export function prepare(sprites: readonly Sprite[], options: ResolvedOptions): P
   if (sprites.length > MAX_SPRITES)
     throw new AtlasError('LIMIT_EXCEEDED', 'Sprite count limit exceeded');
   const ids = new Set<string>();
+  const named: Sprite[] = [];
   let total = 0;
   for (const sprite of sprites) {
     if (
@@ -34,9 +35,15 @@ export function prepare(sprites: readonly Sprite[], options: ResolvedOptions): P
     ) {
       throw new AtlasError('INVALID_INPUT', 'Sprite id must be a nonempty relative slash path');
     }
-    if (ids.has(sprite.id))
-      throw new AtlasError('DUPLICATE_ID', `Duplicate sprite id: ${sprite.id}`, { id: sprite.id });
-    ids.add(sprite.id);
+    const slash = sprite.id.lastIndexOf('/');
+    const dot = sprite.id.lastIndexOf('.');
+    const end = options.removeFileExtension && dot > slash + 1 ? dot : sprite.id.length;
+    const id = sprite.id.slice(options.prependFolderName ? 0 : slash + 1, end);
+    if (id.endsWith('/.') || id.endsWith('/..') || id === '.' || id === '..')
+      throw new AtlasError('INVALID_INPUT', 'Naming options produced an invalid sprite id', { id });
+    if (ids.has(id)) throw new AtlasError('DUPLICATE_ID', `Duplicate sprite id: ${id}`, { id });
+    ids.add(id);
+    named.push({ ...sprite, id });
     if (
       !Number.isSafeInteger(sprite.width) ||
       !Number.isSafeInteger(sprite.height) ||
@@ -66,7 +73,7 @@ export function prepare(sprites: readonly Sprite[], options: ResolvedOptions): P
   }
   const unique: Prepared[] = [];
   const buckets = new Map<number, Prepared[]>();
-  for (const sprite of [...sprites].sort((a, b) => compareIds(a.id, b.id))) {
+  for (const sprite of named.sort((a, b) => compareIds(a.id, b.id))) {
     const item = crop(sprite, options);
     const hash = hashPixels(item);
     const bucket = buckets.get(hash) ?? [];

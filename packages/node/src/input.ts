@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import fg from 'fast-glob';
-import sharp from 'sharp';
-import { AtlasError, MAX_IMAGE_PIXELS, MAX_TOTAL_PIXELS } from '@spritecrate/core';
+import { AtlasError, MAX_SPRITES, MAX_TOTAL_PIXELS } from '@spritecrate/core';
 import type { Sprite } from '@spritecrate/core';
+import { decodeImage } from './image.js';
+import type { ScaleMethod } from './image.js';
 
 export interface ImageInput {
   id: string;
@@ -13,16 +14,23 @@ export interface ImageInput {
 export async function loadInputs(
   inputs: readonly (string | ImageInput)[],
   cwd: string,
+  scale: number,
+  scaleMethod: ScaleMethod,
 ): Promise<Sprite[]> {
   if (!Array.isArray(inputs) || inputs.length === 0)
     throw new AtlasError('NO_INPUT', 'No inputs supplied');
   const sources: ImageInput[] = [];
+  const add = (source: ImageInput) => {
+    if (sources.length >= MAX_SPRITES)
+      throw new AtlasError('LIMIT_EXCEEDED', 'Sprite count limit exceeded');
+    sources.push(source);
+  };
   const matched = new Set<string>();
   for (const input of inputs) {
     if (typeof input !== 'string') {
       if (!input || typeof input.id !== 'string' || !(input.data instanceof Uint8Array))
         throw new AtlasError('INVALID_INPUT', 'Expected glob string or { id, data: Uint8Array }');
-      sources.push(input);
+      add(input);
       continue;
     }
     let matches: string[];
@@ -46,42 +54,25 @@ export async function loadInputs(
       if (id.startsWith('../') || path.isAbsolute(id))
         throw new AtlasError('INVALID_INPUT', 'Inputs must be inside cwd', { id });
       try {
-        sources.push({ id, data: await readFile(absolute) });
-      } catch {
+        add({ id, data: await readFile(absolute) });
+      } catch (error) {
+        if (error instanceof AtlasError) throw error;
         throw new AtlasError('INPUT_IO', `Cannot read input: ${id}`, { id });
       }
     }
   }
   const sprites: Sprite[] = [];
-  let totalPixels = 0;
+  let originalTotal = 0;
+  let resizedTotal = 0;
   for (const source of sources) {
-    try {
-      const image = sharp(source.data, { limitInputPixels: MAX_IMAGE_PIXELS, failOn: 'warning' });
-      const metadata = await image.metadata();
-      if (metadata.format !== 'png' || (metadata.pages ?? 1) !== 1)
-        throw new AtlasError(
-          'INVALID_INPUT',
-          `Only static PNG inputs are supported: ${source.id}`,
-          { id: source.id },
-        );
-      totalPixels += (metadata.width ?? 0) * (metadata.height ?? 0);
-      if (totalPixels > MAX_TOTAL_PIXELS)
-        throw new AtlasError('LIMIT_EXCEEDED', 'Total input pixel limit exceeded');
-      const { data, info } = await image
-        .toColourspace('srgb')
-        .ensureAlpha()
-        .raw()
-        .toBuffer({ resolveWithObject: true });
-      sprites.push({
-        id: source.id,
-        width: info.width,
-        height: info.height,
-        pixels: new Uint8Array(data),
-      });
-    } catch (error) {
-      if (error instanceof AtlasError) throw error;
-      throw new AtlasError('DECODE_FAILED', `Cannot decode PNG: ${source.id}`, { id: source.id });
-    }
+    sprites.push(
+      await decodeImage(source, scale, scaleMethod, (original, resized) => {
+        originalTotal += original;
+        resizedTotal += resized;
+        if (originalTotal > MAX_TOTAL_PIXELS || resizedTotal > MAX_TOTAL_PIXELS)
+          throw new AtlasError('LIMIT_EXCEEDED', 'Total input or scaled pixel limit exceeded');
+      }),
+    );
   }
   return sprites;
 }

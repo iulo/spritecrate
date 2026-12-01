@@ -1,6 +1,6 @@
 # @spritecrate/node
 
-The SpriteCrate Node.js SDK, with PNG codecs and explicit file output.
+The SpriteCrate Node.js SDK, with PNG, JPEG, and WebP codecs and explicit file output.
 
 ```bash
 npm install @spritecrate/node
@@ -17,7 +17,7 @@ const result = await pack({
 await writeOutput(result.files, { directory: 'dist/atlas' });
 ```
 
-Accepts file globs or named PNG bytes. Phaser 4 is the primary target; Phaser exports require rotation to be disabled.
+Accepts file globs or named PNG, JPEG, or WebP bytes. Phaser 4 is the primary target; Phaser exports require rotation to be disabled.
 
 ## Documentation
 
@@ -33,4 +33,8 @@ MIT © 2026 [iulo](https://github.com/iulo).
 
 ## Export targets
 
-Built-in formats: `phaser4` (primary), `phaser3`, `pixijs`, `cocos2d`, `json-hash`, and `json-array`. Phaser and PixiJS have WebGL rendering checks; Cocos plist has metadata/pixel reconstruction tests, with editor/runtime validation pending. See the [framework guide](https://github.com/iulo/spritecrate/blob/main/docs/frameworks.md).
+Built-in exporters include Phaser 4/3, PixiJS, Cocos, Godot, Spine, Unity, Unreal Paper2D, Starling, UIKit, Egret, JSON, XML, and CSS. See the [format and option list](https://github.com/iulo/spritecrate/blob/main/docs/configuration.md). Phaser and PixiJS have WebGL rendering checks; Cocos plist has metadata/pixel reconstruction tests, with editor/runtime validation pending. See the [framework guide](https://github.com/iulo/spritecrate/blob/main/docs/frameworks.md).
+
+`split({ atlas: 'dist/atlas/game.json' })` restores sprites from atlas metadata.
+Use `split({ image: 'grid.png', grid: { width: 32, height: 32 } })` to cut a fixed grid.
+Both return PNG files for `writeOutput(files, { directory, kind: 'sprites' })`.

@@ -55,7 +55,7 @@ async function regularFile(file: string): Promise<boolean> {
 
 export async function writeOutput(
   files: readonly OutputFile[],
-  options: { directory: string },
+  options: { directory: string; kind?: 'atlas' | 'sprites' },
 ): Promise<void> {
   const names = new Set<string>();
   for (const file of files) {
@@ -71,6 +71,8 @@ export async function writeOutput(
     names.add(file.name.toLowerCase());
   }
   if (!files.length) throw new AtlasError('INVALID_OPTIONS', 'No output files supplied');
+  const manifestName = options.kind === 'sprites' ? '.spritecrate-split-manifest.json' : MANIFEST;
+  const legacyNames = options.kind === 'sprites' ? [] : LEGACY_NAMES;
   const directory = path.resolve(options.directory);
   await mkdir(directory, { recursive: true }).catch(() => {
     throw new AtlasError('OUTPUT_IO', 'Cannot create output directory');
@@ -101,7 +103,7 @@ export async function writeOutput(
       }
     }
     const existingManifests: string[] = [];
-    for (const name of [MANIFEST, ...LEGACY_NAMES.map((legacy) => `.${legacy}-manifest.json`)])
+    for (const name of [manifestName, ...legacyNames.map((legacy) => `.${legacy}-manifest.json`)])
       if (await regularFile(path.join(directory, name))) existingManifests.push(name);
     if (existingManifests.length > 1)
       throw new AtlasError('OUTPUT_IO', 'Multiple current or legacy output manifests exist');
@@ -136,7 +138,7 @@ export async function writeOutput(
       }
     }
     const obsolete: string[] =
-      previousManifest && previousManifest !== MANIFEST ? [previousManifest] : [];
+      previousManifest && previousManifest !== manifestName ? [previousManifest] : [];
     for (const entry of previous) {
       if (names.has(entry.name.toLowerCase())) continue;
       const target = path.join(directory, entry.name);
@@ -145,7 +147,7 @@ export async function writeOutput(
     }
     stage = await mkdtemp(path.join(directory, '.spritecrate-stage-'));
     const manifest: OutputFile = {
-      name: MANIFEST,
+      name: manifestName,
       data: new TextEncoder().encode(
         `${JSON.stringify({ version: 1, files: files.map((file) => ({ name: file.name, sha256: digest(file.data) })) }, null, 2)}\n`,
       ),

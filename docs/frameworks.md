@@ -1,6 +1,6 @@
 # Framework integration
 
-Phaser 4 is the primary target. Packing and PNG generation are engine-independent; select a metadata format with the SDK's `format` option or CLI `--format`.
+Phaser 4 is the primary target. Packing and image encoding are engine-independent; select a metadata format with the SDK's `format` option or CLI `--format`.
 
 ## Phaser 4 and Phaser 3
 
@@ -80,3 +80,7 @@ pnpm check:engines
 ```
 
 Engine and plist packages are development dependencies only; consumers do not install them through SpriteCrate.
+
+## Additional exporters
+
+SpriteCrate also writes Godot Atlas / TileSet, Spine, Unity TexturePacker Importer, Unreal Paper2D, Starling, UIKit, Egret, plain XML, and CSS descriptors. The test suite checks descriptor structure and image references. It also checks pixel reconstruction for XML, Starling, UIKit, and Spine. Importing into these editors and running these formats in their engines still needs direct validation. Godot and Unity require a matching importer. See the [format and option list](configuration.md).

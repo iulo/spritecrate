@@ -1,8 +1,16 @@
-import sharp from 'sharp';
 import { performance } from 'node:perf_hooks';
-import { pack as packPixels, exportAtlas, resolveOptions, AtlasError } from '@spritecrate/core';
+import {
+  pack as packPixels,
+  exportAtlas,
+  exportRestrictions,
+  resolveOptions,
+  AtlasError,
+  EXPORT_FORMATS,
+} from '@spritecrate/core';
 import type { AtlasOptions, ExportFormat, Exporter, OutputFile, Report } from '@spritecrate/core';
 import { loadInputs } from './input.js';
+import { encodeImage, SCALE_METHODS } from './image.js';
+import type { ScaleMethod } from './image.js';
 import type { ImageInput } from './input.js';
 
 export interface PackRequest {
@@ -10,6 +18,8 @@ export interface PackRequest {
   cwd?: string;
   atlas?: AtlasOptions;
   format?: ExportFormat | Exporter;
+  scale?: number;
+  scaleMethod?: ScaleMethod;
 }
 
 export interface PackOutput {
@@ -21,24 +31,41 @@ export interface PackOutput {
 export async function pack(request: PackRequest): Promise<PackOutput> {
   const start = performance.now();
   const options = resolveOptions(request.atlas);
-  if ((request.format === 'phaser4' || request.format === 'phaser3') && options.rotate) {
-    throw new AtlasError(
-      'INVALID_OPTIONS',
-      'Phaser 4.2.1 / 3.90.0 do not render rotated atlas frames correctly; set rotate to false',
-    );
+  const warnings: string[] = [];
+  const format = request.format ?? 'json-hash';
+  const scale = request.scale ?? 1;
+  const scaleMethod = request.scaleMethod ?? 'BILINEAR';
+  if (!Number.isFinite(scale) || scale <= 0)
+    throw new AtlasError('INVALID_OPTIONS', 'scale must be a finite positive number');
+  if (!SCALE_METHODS.includes(scaleMethod))
+    throw new AtlasError('INVALID_OPTIONS', `Unknown scaleMethod: ${scaleMethod}`);
+  if (typeof format !== 'function') {
+    if (!EXPORT_FORMATS.includes(format))
+      throw new AtlasError('INVALID_OPTIONS', `Unknown format: ${format}`);
+    const restrictions = exportRestrictions(format);
+    if (options.rotate && !restrictions.rotate) {
+      const message = format.startsWith('phaser')
+        ? 'Phaser exports require unrotated frames; set rotate to false'
+        : `${format} export requires unrotated frames; set rotate to false`;
+      throw new AtlasError('INVALID_OPTIONS', message);
+    }
+    if (!restrictions.trim && options.trim) {
+      options.trim = false;
+      warnings.push(`${format} export disables trimming`);
+    }
   }
-  const sprites = await loadInputs(request.inputs, request.cwd ?? process.cwd());
-  const result = packPixels({ sprites, options });
+  const sprites = await loadInputs(
+    request.inputs,
+    request.cwd ?? process.cwd(),
+    scale,
+    scaleMethod,
+  );
+  const result = packPixels({ sprites, options, counterclockwise: format === 'spine' });
   const files: OutputFile[] = [];
   for (const page of result.pages) {
-    const data = await sharp(page.pixels, {
-      raw: { width: page.width, height: page.height, channels: 4 },
-    })
-      .png({ compressionLevel: 9, adaptiveFiltering: false })
-      .toBuffer();
-    files.push({ name: page.image, data: new Uint8Array(data) });
+    const data = await encodeImage(page.pixels, page.width, page.height, options.textureFormat);
+    files.push({ name: page.image, data });
   }
-  const format = request.format ?? 'json-hash';
   files.push(
     ...(typeof format === 'function'
       ? format(result.pages, options.name)
@@ -49,6 +76,6 @@ export async function pack(request: PackRequest): Promise<PackOutput> {
   return {
     files,
     report: { ...result.report, durationMs: performance.now() - start },
-    warnings: result.warnings,
+    warnings: [...warnings, ...result.warnings],
   };
 }

@@ -3,13 +3,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Ajv } from 'ajv';
 import { AtlasError } from '@spritecrate/node';
-import type { AtlasOptions, ExportFormat } from '@spritecrate/node';
+import type { AtlasOptions, ExportFormat, ScaleMethod } from '@spritecrate/node';
 
 export interface Config {
   inputs: string[];
   outDir: string;
   atlas?: AtlasOptions;
   format?: ExportFormat;
+  scale?: number;
+  scaleMethod?: ScaleMethod;
 }
 
 export async function loadConfig(file?: string): Promise<{ config: Partial<Config>; cwd: string }> {

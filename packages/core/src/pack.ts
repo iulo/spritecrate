@@ -5,7 +5,11 @@ import { planLayout } from './layout.js';
 import { prepare } from './preprocess.js';
 import type { Prepared } from './preprocess.js';
 
-export function pack(request: { sprites: readonly Sprite[]; options?: AtlasOptions }): PackResult {
+export function pack(request: {
+  sprites: readonly Sprite[];
+  options?: AtlasOptions;
+  counterclockwise?: boolean;
+}): PackResult {
   const options = resolveOptions(request.options);
   const items = prepare(request.sprites, options);
   const pages: AtlasPage[] = [];
@@ -22,6 +26,7 @@ export function pack(request: { sprites: readonly Sprite[]; options?: AtlasOptio
       height,
       pixels: new Uint8Array(width * height * 4),
       frames: [],
+      ...(request.counterclockwise ? { counterclockwise: true } : {}),
     };
     for (const { item, placement: p } of placed) {
       const physicalW = p.rotated ? item.height : item.width;
@@ -41,7 +46,7 @@ export function pack(request: { sprites: readonly Sprite[]; options?: AtlasOptio
     pages.push(page);
   }
   pages.forEach((page, index) => {
-    page.image = `${options.name}${pages.length > 1 ? `-${index}` : ''}.png`;
+    page.image = `${options.name}${pages.length > 1 ? `${options.suffix}${options.suffixInitialValue + index}` : ''}.${options.textureFormat}`;
   });
   return {
     pages,
@@ -69,8 +74,12 @@ function render(
     for (let px = -extrude; px < w + extrude; px++) {
       const dx = Math.max(0, Math.min(w - 1, px)),
         dy = Math.max(0, Math.min(h - 1, py));
-      const sx = rotated ? dy : dx,
-        sy = rotated ? item.height - 1 - dx : dy;
+      let sx = dx;
+      let sy = dy;
+      if (rotated) {
+        sx = page.counterclockwise ? item.width - 1 - dy : dy;
+        sy = page.counterclockwise ? dx : item.height - 1 - dx;
+      }
       const source = (sy * item.width + sx) * 4;
       const target = ((y + py) * page.width + x + px) * 4;
       page.pixels.set(item.pixels.subarray(source, source + 4), target);

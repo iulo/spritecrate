@@ -1,12 +1,24 @@
+export { SCALE_METHODS } from './image.js';
+export type { ScaleMethod } from './image.js';
 export { pack } from './pack.js';
 export { writeOutput } from './output.js';
 export type { PackRequest, PackOutput } from './pack.js';
 export type { ImageInput } from './input.js';
-export { EXPORT_FORMATS, AtlasError, resolveOptions, VERSION } from '@spritecrate/core';
+export {
+  EXPORT_FORMATS,
+  TEXTURE_FORMATS,
+  AtlasError,
+  resolveOptions,
+  VERSION,
+} from '@spritecrate/core';
 export type {
   AtlasOptions,
   ExportFormat,
+  TextureFormat,
   Exporter,
   OutputFile,
   ErrorCode,
 } from '@spritecrate/core';
+export { split } from './split.js';
+export type { SplitOutput, SplitRequest } from './split.js';
+export type { GridOptions } from '@spritecrate/core';
