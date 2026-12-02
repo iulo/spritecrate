@@ -176,7 +176,7 @@ Phaser 4 is the primary target. The `phaser3` export remains available for compa
 
 ## Limitations
 
-- PNG and lossless WebP preserve alpha. JPEG output composites transparency onto black.
+- PNG and lossless WebP preserve alpha. JPEG output composites transparency onto black. PNG output encodes each page with adaptive row filtering on and off and keeps the smaller lossless result.
 - The core and generic JSON exporters support rotation. Phaser 4/3 exports reject it because testing with Phaser 4.2.1 showed incorrect rendering of rotated frames.
 - No GUI, watch mode, or migration of upstream GUI project files yet.
 

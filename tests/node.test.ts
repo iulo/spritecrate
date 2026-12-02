@@ -40,6 +40,39 @@ describe('Node SDK', () => {
     expect(result.report.durationMs).toBeGreaterThanOrEqual(0);
   });
 
+  it.each([
+    ['gradient', true],
+    ['repeating rows', false],
+  ] as const)('chooses the smaller lossless PNG for %s', async (pattern, usesFilter) => {
+    const width = 64;
+    const height = 64;
+    const raw = { width, height, channels: 4 } as const;
+    const pixels = Buffer.alloc(width * height * raw.channels);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const value =
+          pattern === 'gradient' ? x * 2 + y : (((x * 239) ^ (x * x * 11)) + (y % 2) * 19) % 256;
+        pixels.set([value, (value * 3) % 256, (value * 5) % 256, 255], (y * width + x) * 4);
+      }
+    }
+    const unfiltered = await sharp(pixels, { raw })
+      .png({ compressionLevel: 9, adaptiveFiltering: false })
+      .toBuffer();
+    const filtered = await sharp(pixels, { raw })
+      .png({ compressionLevel: 9, adaptiveFiltering: true })
+      .toBuffer();
+    expect(filtered.length < unfiltered.length).toBe(usesFilter);
+    const result = await pack({
+      inputs: [{ id: 'sprite', data: unfiltered }],
+      atlas: { padding: 0, extrude: 0, trim: false },
+    });
+    const output = result.files.find((file) => file.name.endsWith('.png'))!;
+    expect(Buffer.from(output.data)).toEqual(usesFilter ? filtered : unfiltered);
+    const decoded = await sharp(output.data).raw().toBuffer({ resolveWithObject: true });
+    expect(decoded.info).toMatchObject(raw);
+    expect(decoded.data).toEqual(pixels);
+  });
+
   it('accepts overlapping globs once and normalizes relative ids', async () => {
     const cwd = await directory();
     await writeFile(path.join(cwd, '中文.png'), await png(sprite('image', 1, 1)));

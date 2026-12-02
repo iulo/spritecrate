@@ -87,9 +87,14 @@ export async function encodeImage(
 ): Promise<Uint8Array> {
   const image = sharp(pixels, { raw: { width, height, channels: 4 } });
   switch (format) {
-    case 'png':
-      image.png({ compressionLevel: 9, adaptiveFiltering: false });
-      break;
+    case 'png': {
+      const unfiltered = await image
+        .clone()
+        .png({ compressionLevel: 9, adaptiveFiltering: false })
+        .toBuffer();
+      const filtered = await image.png({ compressionLevel: 9, adaptiveFiltering: true }).toBuffer();
+      return new Uint8Array(filtered.length < unfiltered.length ? filtered : unfiltered);
+    }
     case 'webp':
       image.webp({ lossless: true });
       break;
