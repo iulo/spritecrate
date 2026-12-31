@@ -1,0 +1,82 @@
+{
+  "cases": [
+    {
+      "id": "synthetic-pixels-square",
+      "expectedObjective": 20,
+      "metric": "pixels",
+      "rectangles": [
+        { "width": 3, "height": 2 },
+        { "width": 2, "height": 3 },
+        { "width": 2, "height": 2 }
+      ],
+      "options": {
+        "maxWidth": 8,
+        "maxHeight": 8,
+        "padding": 0,
+        "border": 0,
+        "extrude": 0,
+        "blockWidth": 1,
+        "blockHeight": 1
+      }
+    },
+    {
+      "id": "synthetic-blocks",
+      "expectedObjective": 6,
+      "metric": "blocks",
+      "rectangles": [
+        { "width": 3, "height": 3 },
+        { "width": 3, "height": 2 },
+        { "width": 2, "height": 2 },
+        { "width": 2, "height": 1 }
+      ],
+      "options": {
+        "maxWidth": 8,
+        "maxHeight": 8,
+        "padding": 0,
+        "border": 0,
+        "extrude": 0,
+        "blockWidth": 2,
+        "blockHeight": 2
+      }
+    },
+    {
+      "id": "synthetic-padding-border",
+      "expectedObjective": 25,
+      "metric": "blocks",
+      "rectangles": [
+        { "width": 2, "height": 1 },
+        { "width": 1, "height": 2 },
+        { "width": 1, "height": 1 },
+        { "width": 2, "height": 2 }
+      ],
+      "options": {
+        "maxWidth": 10,
+        "maxHeight": 10,
+        "padding": 1,
+        "border": 1,
+        "extrude": 1,
+        "blockWidth": 2,
+        "blockHeight": 2
+      }
+    },
+    {
+      "id": "synthetic-pixels-offset",
+      "expectedObjective": 30,
+      "metric": "pixels",
+      "rectangles": [
+        { "width": 1, "height": 1 },
+        { "width": 1, "height": 2 },
+        { "width": 2, "height": 1 }
+      ],
+      "options": {
+        "maxWidth": 6,
+        "maxHeight": 6,
+        "padding": 1,
+        "border": 1,
+        "extrude": 0,
+        "blockWidth": 1,
+        "blockHeight": 1
+      }
+    }
+  ]
+}

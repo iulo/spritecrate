@@ -161,6 +161,8 @@ app.stage.addChild(new Sprite(texture));
 
 SDK 或 JSON 配置中设置 `atlas.packMode: 'fast'`，可使用 0.1.2 的单次 BSSF 排布。固定尺寸输出仍保留指定尺寸。详见[排布行为与基准](docs/packing.md)。
 
+设置 `atlas.packMode: 'deep'` 可增加搜索起点，代价是更长的构建时间。面向块压缩纹理时，可用 `atlas.blockAlignment: { width: 6, height: 6 }` 按每页实际块数评分，不会强制补齐输出尺寸或改变图片格式。
+
 ## 包
 
 | 包                  | 用途                                        |

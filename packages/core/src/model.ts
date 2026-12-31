@@ -27,8 +27,10 @@ export interface AtlasOptions {
   textureFormat?: TextureFormat;
   maxWidth?: number;
   maxHeight?: number;
-  /** best searches sizes and heuristics; fast preserves the single-pass BSSF layout. */
-  packMode?: 'fast' | 'best';
+  /** fast: single BSSF pass; best: bounded search; deep: additional size grids. */
+  packMode?: 'fast' | 'best' | 'deep';
+  /** Score occupied blocks per page without changing output dimensions. */
+  blockAlignment?: { width: number; height: number };
   fixedSize?: boolean;
   powerOfTwo?: boolean;
   square?: boolean;

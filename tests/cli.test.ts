@@ -115,13 +115,20 @@ describe('CLI subprocess', () => {
       );
     }
     const areas: number[] = [];
-    for (const packMode of ['fast', 'best']) {
+    for (const packMode of ['fast', 'best', 'deep']) {
       await writeFile(
         path.join(cwd, 'config.json'),
         JSON.stringify({
           inputs: ['frame-*.png'],
           outDir: packMode,
-          atlas: { maxWidth: 32, maxHeight: 32, extrude: 0, padding: 0, packMode },
+          atlas: {
+            maxWidth: 32,
+            maxHeight: 32,
+            extrude: 0,
+            padding: 0,
+            packMode,
+            blockAlignment: { width: 1, height: 1 },
+          },
         }),
       );
       await exec(process.execPath, [bin, 'pack', '--config', 'config.json'], { cwd });
@@ -130,6 +137,7 @@ describe('CLI subprocess', () => {
       areas.push(atlas.meta.size.w * atlas.meta.size.h);
     }
     expect(areas[1]).toBeLessThan(areas[0]!);
+    expect(areas[2]).toBeLessThanOrEqual(areas[1]!);
   });
 
   it('dry-runs without creating output directories', async () => {

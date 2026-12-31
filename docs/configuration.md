@@ -38,26 +38,27 @@ JSON 配置示例：
 
 ## Atlas 选项
 
-| 字段                | 默认值    | 语义                                              |
-| ------------------- | --------- | ------------------------------------------------- |
-| textureFormat       | png       | `png`、`jpg`（也接受 `jpeg`）、`webp`             |
-| removeFileExtension | false     | 移除精灵名称的最后一个扩展名                      |
-| prependFolderName   | true      | 保留相对目录前缀                                  |
-| suffix              | -         | 多页文件名中，主体与编号之间的分隔符              |
-| suffixInitialValue  | 0         | 多页起始编号                                      |
-| name                | atlas     | 可跨平台使用的 ASCII 文件名主体，不含路径         |
-| maxWidth/maxHeight  | 2048/2048 | 每页上限；整数 1–8192                             |
-| packMode            | best      | best 多策略及尺寸搜索；fast 使用旧版单次 BSSF     |
-| fixedSize           | false     | 固定为上限尺寸                                    |
-| powerOfTwo          | false     | 两个维度分别为 2 的幂，上限向下取可用幂           |
-| square              | false     | 正方形；可用最大边取两个上限的较小值              |
-| trim                | true      | 以 alpha 严格大于阈值的像素求裁边框               |
-| alphaThreshold      | 0         | 0–255；不改变裁边框内部像素，框外被丢弃           |
-| rotate              | false     | 允许将精灵顺时针旋转 90°                          |
-| deduplicate         | true      | 预处理后按尺寸及完整 RGBA 去重，保留别名          |
-| extrude             | 1         | 向外复制边缘和角像素，不计入 frame                |
-| padding             | 2         | 两块 extrude 后区域之间的最小空隙，无尾部强制间距 |
-| border              | 0         | 图集内容与画布四边的最小留白                      |
+| 字段                | 默认值                        | 语义                                              |
+| ------------------- | ----------------------------- | ------------------------------------------------- |
+| textureFormat       | png                           | `png`、`jpg`（也接受 `jpeg`）、`webp`             |
+| removeFileExtension | false                         | 移除精灵名称的最后一个扩展名                      |
+| prependFolderName   | true                          | 保留相对目录前缀                                  |
+| suffix              | -                             | 多页文件名中，主体与编号之间的分隔符              |
+| suffixInitialValue  | 0                             | 多页起始编号                                      |
+| name                | atlas                         | 可跨平台使用的 ASCII 文件名主体，不含路径         |
+| maxWidth/maxHeight  | 2048/2048                     | 每页上限；整数 1–8192                             |
+| packMode            | best                          | best 多策略搜索；fast 单次 BSSF；deep 多起点搜索  |
+| blockAlignment      | `{ "width": 1, "height": 1 }` | 每轴 1–8192 的整数，仅影响评分，不补边、不编码    |
+| fixedSize           | false                         | 固定为上限尺寸                                    |
+| powerOfTwo          | false                         | 两个维度分别为 2 的幂，上限向下取可用幂           |
+| square              | false                         | 正方形；可用最大边取两个上限的较小值              |
+| trim                | true                          | 以 alpha 严格大于阈值的像素求裁边框               |
+| alphaThreshold      | 0                             | 0–255；不改变裁边框内部像素，框外被丢弃           |
+| rotate              | false                         | 允许将精灵顺时针旋转 90°                          |
+| deduplicate         | true                          | 预处理后按尺寸及完整 RGBA 去重，保留别名          |
+| extrude             | 1                             | 向外复制边缘和角像素，不计入 frame                |
+| padding             | 2                             | 两块 extrude 后区域之间的最小空隙，无尾部强制间距 |
+| border              | 0                             | 图集内容与画布四边的最小留白                      |
 
 fixedSize + square 要求两个上限相等；fixedSize + powerOfTwo 要求固定尺寸本身为幂。不能容纳的精灵抛 IMAGE_TOO_LARGE，不会丢失。
 
@@ -65,7 +66,7 @@ fixedSize + square 要求两个上限相等；fixedSize + powerOfTwo 要求固�
 
 ## 排布质量
 
-默认 `packMode=best`；也可显式选择 `fast`。best 包含短边、长边、面积、Bottom Left 和 Contact Point 五种 MaxRects 策略，并在非固定尺寸时搜索候选宽高。保留 fast 基线，不接受页数或总面积比有效基线更大的候选结果；候选之间优先减少页数，再减少总面积。同分时保留先找到的方案。
+默认 `packMode=best`；也可显式选择 `fast` 或 `deep`。best 包含短边、长边、面积、Bottom Left 和 Contact Point 五种 MaxRects 策略，并在非固定尺寸时搜索候选宽高。保留 fast 基线，不接受页数或总面积比有效基线更大的候选结果；候选之间优先减少页数，再减少各页向上取整后的块数之和，最后减少总面积。同分时保留先找到的方案。
 
 fixedSize=true 时只选择放置策略，不搜索其他尺寸；POT 和正方形约束也参与搜索及结果比较。先选几何排布，再合成像素，不为每次候选尝试编码 PNG。
 

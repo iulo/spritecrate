@@ -52,6 +52,69 @@ function check(sprites: Sprite[], options: AtlasOptions): ReturnType<typeof pack
 }
 
 describe('optimized atlas layout', () => {
+  const options = { maxWidth: 128, maxHeight: 128, trim: false };
+  const blockAlignment = { width: 6, height: 6 };
+  const fixtures = (sizes: [number, number][]) =>
+    sizes.map(([w, h], i) => sprite(String(i), w, h, i + 1));
+  const blocks = (result: ReturnType<typeof pack>) =>
+    result.pages.reduce(
+      (sum, page) => sum + Math.ceil(page.width / 6) * Math.ceil(page.height / 6),
+      0,
+    );
+
+  it('scores rounded blocks per axis rather than just pixel area', () => {
+    const inputs = fixtures([
+      [17, 13],
+      [14, 9],
+      [22, 32],
+      [6, 15],
+      [17, 14],
+      [8, 8],
+    ]);
+    const compact = check(inputs, options);
+    const aligned = check(inputs, { ...options, blockAlignment });
+    expect(blocks(aligned)).toBeLessThan(blocks(compact));
+    expect(area(aligned)).toBeLessThanOrEqual(
+      area(pack({ sprites: inputs, options: { ...options, packMode: 'fast' } })),
+    );
+  });
+
+  it('deep explores shifted grids and protects the primary block score', () => {
+    const inputs = fixtures([
+      [30, 9],
+      [17, 15],
+      [9, 13],
+      [9, 19],
+      [32, 11],
+      [24, 17],
+    ]);
+    const compact = check(inputs, options);
+    const deep = check(inputs, { ...options, packMode: 'deep' });
+    expect(area(deep)).toBeLessThan(area(compact));
+    const aligned = check(inputs, { ...options, blockAlignment });
+    const result = check(inputs, { ...options, packMode: 'deep', blockAlignment });
+    expect(blocks(result)).toBeLessThanOrEqual(blocks(aligned));
+    expect(area(result)).toBeLessThanOrEqual(area(aligned));
+    expect(
+      pack({
+        sprites: [...inputs].reverse(),
+        options: { ...options, packMode: 'deep', blockAlignment },
+      }),
+    ).toEqual(result);
+  });
+
+  it.each([
+    null,
+    {},
+    { width: 0, height: 4 },
+    { width: 4, height: 1.5 },
+    { width: 4, height: 4, extra: 1 },
+  ])('rejects invalid block geometry %j', (value) => {
+    expect(() => resolveOptions({ blockAlignment: value } as AtlasOptions)).toThrowError(
+      expect.objectContaining({ code: 'INVALID_OPTIONS' }),
+    );
+  });
+
   it('shrinks representative animation rectangle sets while fast reproduces legacy sizes', () => {
     let previous = 0,
       optimized = 0;
@@ -89,6 +152,9 @@ describe('optimized atlas layout', () => {
     expect(best.pages.length).toBeLessThanOrEqual(fast.pages.length);
     expect(area(best)).toBeLessThanOrEqual(area(fast));
     expect(pack({ sprites: [...inputs].reverse(), options: common })).toEqual(best);
+    const deep = check(inputs, { ...common, packMode: 'deep' });
+    expect(deep.pages.length).toBeLessThanOrEqual(best.pages.length);
+    expect(area(deep)).toBeLessThanOrEqual(area(best));
   });
 
   it('keeps fixed-size multi-page output exact even with enormous padding', () => {

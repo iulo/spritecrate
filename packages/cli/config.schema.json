@@ -77,7 +77,16 @@
           "maximum": 255
         },
         "packMode": {
-          "enum": ["fast", "best"]
+          "enum": ["fast", "best", "deep"]
+        },
+        "blockAlignment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["width", "height"],
+          "properties": {
+            "width": { "type": "integer", "minimum": 1, "maximum": 8192 },
+            "height": { "type": "integer", "minimum": 1, "maximum": 8192 }
+          }
         },
         "fixedSize": {
           "type": "boolean"

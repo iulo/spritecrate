@@ -11,6 +11,7 @@ const defaults: ResolvedOptions = {
   maxWidth: 2048,
   maxHeight: 2048,
   packMode: 'best',
+  blockAlignment: { width: 1, height: 1 },
   fixedSize: false,
   powerOfTwo: false,
   square: false,
@@ -48,8 +49,21 @@ export function resolveOptions(options: AtlasOptions = {}): ResolvedOptions {
       'INVALID_OPTIONS',
       'suffixInitialValue must be a nonnegative safe page index',
     );
-  if (resolved.packMode !== 'fast' && resolved.packMode !== 'best')
-    throw new AtlasError('INVALID_OPTIONS', 'packMode must be fast or best');
+  if (resolved.packMode !== 'fast' && resolved.packMode !== 'best' && resolved.packMode !== 'deep')
+    throw new AtlasError('INVALID_OPTIONS', 'packMode must be fast, best or deep');
+  const block = resolved.blockAlignment;
+  if (
+    !block ||
+    typeof block !== 'object' ||
+    Array.isArray(block) ||
+    Object.keys(block).some((key) => key !== 'width' && key !== 'height') ||
+    ![block.width, block.height].every((n) => Number.isSafeInteger(n) && n >= 1 && n <= 8192)
+  )
+    throw new AtlasError(
+      'INVALID_OPTIONS',
+      'blockAlignment requires integer width and height in [1, 8192]',
+    );
+  resolved.blockAlignment = { width: block.width, height: block.height };
   for (const key of [
     'maxWidth',
     'maxHeight',

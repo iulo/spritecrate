@@ -17,6 +17,7 @@ export interface LayoutPage {
 interface Plan {
   pages: LayoutPage[];
   area: number;
+  blocks: number;
   valid: boolean;
   capW: number;
   capH: number;
@@ -68,6 +69,7 @@ function attempt(
   const remaining = [...items],
     pages: LayoutPage[] = [];
   let area = 0;
+  let blocks = 0;
   while (remaining.length) {
     if (pages.length === maxPages || budget?.remaining === 0) return undefined;
     const bin = new MaxRects(
@@ -98,10 +100,14 @@ function attempt(
     const [width, height] = dimensions(placed, capW, capH, options);
     pages.push({ width, height, placed });
     area += width * height;
+    blocks +=
+      Math.ceil(width / options.blockAlignment.width) *
+      Math.ceil(height / options.blockAlignment.height);
   }
   return {
     pages,
     area,
+    blocks,
     capW,
     capH,
     valid:
@@ -141,7 +147,60 @@ export function planLayout(items: readonly Prepared[], options: ResolvedOptions)
     );
   const baseline = attempt(items, options, capW, capH, 'short-side-fit')!;
   if (options.packMode === 'fast' || items.length === 1) return baseline.pages;
+  const primary = search(items, options, baseline);
+  if (options.packMode !== 'deep' || options.fixedSize || options.powerOfTwo) return primary.pages;
+
+  // Different caps shift the coarse grid and the refinement seeds. Keep the
+  // original result as a guard, even when a smaller bin would need more pages.
+  let winner = primary;
+  const visited = new Set([`${capW},${capH}`]);
+  for (const ratio of [15 / 16, 7 / 8]) {
+    const w = Math.floor(capW * ratio),
+      h = Math.floor(capH * ratio);
+    const caps = options.square ? [[w, w] as const] : [[w, capH] as const, [capW, h] as const];
+    for (const [width, height] of caps) {
+      const key = `${width},${height}`;
+      if (visited.has(key)) continue;
+      visited.add(key);
+      const budget: SearchBudget = { remaining: STRATEGY_WORK[0] };
+      const seed = attempt(
+        items,
+        options,
+        width,
+        height,
+        'short-side-fit',
+        primary.pages.length,
+        budget,
+      );
+      if (!seed) continue;
+      const candidate = search(items, options, seed, budget.remaining);
+      if (primary.valid && (candidate.area > primary.area || candidate.blocks > primary.blocks))
+        continue;
+      if (better(candidate, winner)) winner = candidate;
+    }
+  }
+  return winner.pages;
+}
+
+function better(candidate: Plan, current: Plan): boolean {
+  if (!candidate.valid) return false;
+  if (!current.valid) return true;
+  if (candidate.pages.length !== current.pages.length)
+    return candidate.pages.length < current.pages.length;
+  if (candidate.blocks !== current.blocks) return candidate.blocks < current.blocks;
+  return candidate.area < current.area;
+}
+
+function search(
+  items: readonly Prepared[],
+  options: ResolvedOptions,
+  baseline: Plan,
+  remaining: number = STRATEGY_WORK[0],
+): Plan {
+  const { capW, capH } = baseline;
+  // Keep the pixel-area search trajectory independent of the final block score.
   let best = baseline;
+  let winner = baseline;
   const improve = (candidate: Plan | undefined): void => {
     if (!candidate || !candidate.valid) return;
     // Never regress page count or total area against the valid fast baseline.
@@ -150,6 +209,7 @@ export function planLayout(items: readonly Prepared[], options: ResolvedOptions)
       (candidate.pages.length > baseline.pages.length || candidate.area > baseline.area)
     )
       return;
+    if (better(candidate, winner)) winner = candidate;
     if (
       !best.valid ||
       candidate.pages.length < best.pages.length ||
@@ -157,12 +217,14 @@ export function planLayout(items: readonly Prepared[], options: ResolvedOptions)
     )
       best = candidate;
   };
-  const budgets = STRATEGY_WORK.map((remaining) => ({ remaining }));
+  const budgets = STRATEGY_WORK.map((work, index) => ({
+    remaining: index === 0 ? remaining : work,
+  }));
   for (const [index, heuristic] of HEURISTICS.entries()) {
     if (index)
       improve(attempt(items, options, capW, capH, heuristic, best.pages.length, budgets[index]));
   }
-  if (options.fixedSize) return best.pages;
+  if (options.fixedSize) return winner;
   const minW =
     Math.max(
       ...items.map(
@@ -179,12 +241,18 @@ export function planLayout(items: readonly Prepared[], options: ResolvedOptions)
       ),
     ) +
     2 * options.border;
+  // Match attempt(): each rectangle includes padding, and the bin has one
+  // extra padding strip on each axis because the outer gap is cropped away.
+  const margin = 2 * options.extrude + options.padding;
   const requiredArea = items.reduce(
-    (sum, item) => sum + (item.width + 2 * options.extrude) * (item.height + 2 * options.extrude),
+    (sum, item) => sum + (item.width + margin) * (item.height + margin),
     0,
   );
   const viable = (w: number, h: number): boolean =>
-    (w - 2 * options.border) * (h - 2 * options.border) * best.pages.length >= requiredArea &&
+    (w - 2 * options.border + options.padding) *
+      (h - 2 * options.border + options.padding) *
+      best.pages.length >=
+      requiredArea &&
     (best.pages.length > 1 || w * h <= best.area * 1.2);
   const widths = axis(options.square ? Math.max(minW, minH) : minW, capW, options.powerOfTwo);
   const heights = axis(minH, capH, options.powerOfTwo);
@@ -233,5 +301,5 @@ export function planLayout(items: readonly Prepared[], options: ResolvedOptions)
       radiusH = stepH;
     }
   }
-  return best.pages;
+  return winner;
 }

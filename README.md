@@ -162,6 +162,8 @@ By default, `atlas.packMode: 'best'` tries multiple MaxRects strategies and cand
 
 Set `atlas.packMode: 'fast'` in SDK options or JSON configuration to use the single-pass BSSF layout from 0.1.2. Fixed-size output retains its specified dimensions. See [packing behavior and benchmarks](docs/packing.md).
 
+Use `atlas.packMode: 'deep'` for extra search grids at higher build cost. For block-compressed targets, `atlas.blockAlignment: { width: 6, height: 6 }` scores whole blocks per page without padding the output or changing its format.
+
 ## Packages
 
 | Package             | Purpose                                                          |
