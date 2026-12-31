@@ -75,9 +75,13 @@ export function prepare(sprites: readonly Sprite[], options: ResolvedOptions): P
   const buckets = new Map<number, Prepared[]>();
   for (const sprite of named.sort((a, b) => compareIds(a.id, b.id))) {
     const item = crop(sprite, options);
+    if (!options.deduplicate) {
+      unique.push(item);
+      continue;
+    }
     const hash = hashPixels(item);
     const bucket = buckets.get(hash) ?? [];
-    const same = options.deduplicate ? bucket.find((other) => equalPixels(other, item)) : undefined;
+    const same = bucket.find((other) => equalPixels(other, item));
     if (same) same.aliases.push(...item.aliases);
     else {
       unique.push(item);
@@ -143,7 +147,8 @@ function crop(sprite: Sprite, options: ResolvedOptions): Prepared {
 
 function hashPixels(item: Prepared): number {
   let hash = Math.imul(item.width ^ 2166136261, 16777619) ^ item.height;
-  for (const byte of item.pixels) hash = Math.imul(hash ^ byte, 16777619);
+  const { pixels } = item;
+  for (let i = 0; i < pixels.length; i++) hash = Math.imul(hash ^ pixels[i]!, 16777619);
   return hash >>> 0;
 }
 

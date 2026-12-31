@@ -28,6 +28,25 @@ describe('pixel pipeline', () => {
     expect(restore(page, frame)).toEqual(input.pixels);
   });
 
+  it.each([false, true])(
+    'extrudes rotated RGBA rows in both directions (ccw=%s)',
+    (counterclockwise) => {
+      const input = sprite('strip', 3, 2);
+      const pixels = new Uint8Array(input.pixels.length + 1).subarray(1);
+      pixels.set(input.pixels);
+      const page = pack({
+        sprites: [{ ...input, pixels }],
+        counterclockwise,
+        options: { rotate: true, maxWidth: 6, maxHeight: 7, extrude: 2 },
+      }).pages[0]!;
+      const corners = counterclockwise ? [2, 5, 0, 3] : [3, 0, 5, 2];
+      for (const [i, offset] of [0, 5, 36, 41].entries()) {
+        const src = corners[i]! * 4;
+        expect(page.pixels.slice(offset * 4, offset * 4 + 4)).toEqual(pixels.slice(src, src + 4));
+      }
+    },
+  );
+
   it('extrudes edge and corner pixels without inflating frame metadata', () => {
     const input = sprite('tiny', 2, 2);
     const page = pack({ sprites: [input], options: { extrude: 2, border: 1 } }).pages[0]!;

@@ -48,8 +48,10 @@ export class MaxRects {
       budget.remaining -= cost;
     }
     let best: Placement | undefined;
+    const orientations = rotate && w !== h ? 2 : 1;
     for (const rect of this.free) {
-      for (const rotated of rotate && w !== h ? [false, true] : [false]) {
+      for (let orientation = 0; orientation < orientations; orientation++) {
+        const rotated = orientation === 1;
         const width = rotated ? h : w,
           height = rotated ? w : h;
         if (width > rect.w || height > rect.h) continue;
@@ -75,6 +77,13 @@ export class MaxRects {
             secondary = 0;
             break;
         }
+        // Most fitting rectangles lose on the first two scores. Avoid allocating
+        // placements for them; ties still use the full stable comparison.
+        if (
+          best &&
+          (primary > best.primary || (primary === best.primary && secondary > best.secondary))
+        )
+          continue;
         const candidate = {
           x: rect.x,
           y: rect.y,

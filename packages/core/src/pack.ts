@@ -70,19 +70,29 @@ function render(
   rotated: boolean,
   extrude: number,
 ): void {
+  // Both buffers are freshly allocated RGBA arrays. Copy packed pixels without
+  // interpreting their byte order or creating a subarray for every pixel.
+  const source = new Uint32Array(
+    item.pixels.buffer,
+    item.pixels.byteOffset,
+    item.pixels.length / 4,
+  );
+  const target = new Uint32Array(page.pixels.buffer);
   for (let py = -extrude; py < h + extrude; py++) {
-    for (let px = -extrude; px < w + extrude; px++) {
-      const dx = Math.max(0, Math.min(w - 1, px)),
-        dy = Math.max(0, Math.min(h - 1, py));
-      let sx = dx;
-      let sy = dy;
-      if (rotated) {
-        sx = page.counterclockwise ? item.width - 1 - dy : dy;
-        sy = page.counterclockwise ? dx : item.height - 1 - dx;
-      }
-      const source = (sy * item.width + sx) * 4;
-      const target = ((y + py) * page.width + x + px) * 4;
-      page.pixels.set(item.pixels.subarray(source, source + 4), target);
+    const dy = Math.max(0, Math.min(h - 1, py));
+    const start = (y + py) * page.width + x;
+    if (!rotated) {
+      target.set(source.subarray(dy * w, (dy + 1) * w), start);
+    } else {
+      const first = page.counterclockwise
+        ? item.width - 1 - dy
+        : (item.height - 1) * item.width + dy;
+      const stride = page.counterclockwise ? item.width : -item.width;
+      for (let dx = 0; dx < w; dx++) target[start + dx] = source[first + dx * stride]!;
+    }
+    if (extrude) {
+      target.fill(target[start]!, start - extrude, start);
+      target.fill(target[start + w - 1]!, start + w, start + w + extrude);
     }
   }
 }
