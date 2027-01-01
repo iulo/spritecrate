@@ -1,0 +1,23 @@
+{
+  "name": "spritecrate-comparison",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "compare": "node compare.mjs"
+  },
+  "dependencies": {
+    "@spritecrate/core": "0.5.0",
+    "free-tex-packer-core": "0.5.0",
+    "maxrects-packer": "3.0.0",
+    "sharp": "0.35.5"
+  },
+  "packageManager": "pnpm@10.34.7",
+  "pnpm": {
+    "overrides": {
+      "sharp": "0.35.5"
+    },
+    "onlyBuiltDependencies": [
+      "sharp"
+    ]
+  }
+}

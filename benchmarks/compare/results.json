@@ -1,0 +1,1306 @@
+{
+  "versions": {
+    "@spritecrate/core": "0.5.0",
+    "free-tex-packer-core": "0.5.0",
+    "maxrects-packer": "3.0.0",
+    "sharp": "0.35.5"
+  },
+  "summary": {
+    "all": {
+      "sets": 20,
+      "inputCount": 1188,
+      "unique": 1186,
+      "used": 12117281,
+      "stats": {
+        "spritecrate": {
+          "pages": 39,
+          "pixels": 12766142,
+          "astc6": 5716688,
+          "png": 348790
+        },
+        "freeTex": {
+          "pages": 39,
+          "pixels": 13310294,
+          "astc6": 5955072,
+          "png": 354918,
+          "smaller": 19,
+          "equal": 1,
+          "larger": 0
+        },
+        "maxRects": {
+          "pages": 42,
+          "pixels": 13759283,
+          "astc6": 6161264,
+          "png": 355815,
+          "smaller": 19,
+          "equal": 1,
+          "larger": 0
+        }
+      }
+    },
+    "animation": {
+      "sets": 4,
+      "inputCount": 100,
+      "unique": 98,
+      "used": 5725686,
+      "stats": {
+        "spritecrate": {
+          "pages": 4,
+          "pixels": 5966532,
+          "astc6": 2661520,
+          "png": 106151
+        },
+        "freeTex": {
+          "pages": 4,
+          "pixels": 6172742,
+          "astc6": 2751552,
+          "png": 106427,
+          "smaller": 3,
+          "equal": 1,
+          "larger": 0
+        },
+        "maxRects": {
+          "pages": 4,
+          "pixels": 6625224,
+          "astc6": 2954736,
+          "png": 110265,
+          "smaller": 3,
+          "equal": 1,
+          "larger": 0
+        }
+      }
+    },
+    "icons": {
+      "sets": 4,
+      "inputCount": 320,
+      "unique": 320,
+      "used": 1017216,
+      "stats": {
+        "spritecrate": {
+          "pages": 5,
+          "pixels": 1045232,
+          "astc6": 470400,
+          "png": 44169
+        },
+        "freeTex": {
+          "pages": 5,
+          "pixels": 1067936,
+          "astc6": 480000,
+          "png": 46428,
+          "smaller": 4,
+          "equal": 0,
+          "larger": 0
+        },
+        "maxRects": {
+          "pages": 7,
+          "pixels": 1064752,
+          "astc6": 478112,
+          "png": 42998,
+          "smaller": 4,
+          "equal": 0,
+          "larger": 0
+        }
+      }
+    },
+    "panels": {
+      "sets": 4,
+      "inputCount": 128,
+      "unique": 128,
+      "used": 2674421,
+      "stats": {
+        "spritecrate": {
+          "pages": 14,
+          "pixels": 2857831,
+          "astc6": 1283072,
+          "png": 66640
+        },
+        "freeTex": {
+          "pages": 14,
+          "pixels": 3018583,
+          "astc6": 1352224,
+          "png": 67739,
+          "smaller": 4,
+          "equal": 0,
+          "larger": 0
+        },
+        "maxRects": {
+          "pages": 15,
+          "pixels": 3010582,
+          "astc6": 1351680,
+          "png": 67764,
+          "smaller": 4,
+          "equal": 0,
+          "larger": 0
+        }
+      }
+    },
+    "strips": {
+      "sets": 4,
+      "inputCount": 320,
+      "unique": 320,
+      "used": 1344882,
+      "stats": {
+        "spritecrate": {
+          "pages": 8,
+          "pixels": 1464443,
+          "astc6": 659104,
+          "png": 66510
+        },
+        "freeTex": {
+          "pages": 8,
+          "pixels": 1551620,
+          "astc6": 698352,
+          "png": 68372,
+          "smaller": 4,
+          "equal": 0,
+          "larger": 0
+        },
+        "maxRects": {
+          "pages": 8,
+          "pixels": 1555221,
+          "astc6": 701728,
+          "png": 68865,
+          "smaller": 4,
+          "equal": 0,
+          "larger": 0
+        }
+      }
+    },
+    "mixed": {
+      "sets": 4,
+      "inputCount": 320,
+      "unique": 320,
+      "used": 1355076,
+      "stats": {
+        "spritecrate": {
+          "pages": 8,
+          "pixels": 1432104,
+          "astc6": 642592,
+          "png": 65320
+        },
+        "freeTex": {
+          "pages": 8,
+          "pixels": 1499413,
+          "astc6": 672944,
+          "png": 65952,
+          "smaller": 4,
+          "equal": 0,
+          "larger": 0
+        },
+        "maxRects": {
+          "pages": 8,
+          "pixels": 1503504,
+          "astc6": 675008,
+          "png": 65923,
+          "smaller": 4,
+          "equal": 0,
+          "larger": 0
+        }
+      }
+    }
+  },
+  "results": [
+    {
+      "name": "animation-1",
+      "group": "animation",
+      "limit": 1536,
+      "inputCount": 25,
+      "unique": 24,
+      "used": 1880544,
+      "maxRectsTrials": [
+        {
+          "method": "MAX_EDGE",
+          "pages": 1,
+          "pixels": 1959280
+        },
+        {
+          "method": "FILL_WIDTH",
+          "pages": 1,
+          "pixels": 1959280
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 1,
+          "pixels": 1960800
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [[1520, 1289]],
+          "pages": 1,
+          "pixels": 1959280,
+          "astc6": 873760,
+          "png": 31531
+        },
+        "freeTex": {
+          "sizes": [[1520, 1289]],
+          "pages": 1,
+          "pixels": 1959280,
+          "astc6": 873760,
+          "png": 31477
+        },
+        "maxRects": {
+          "sizes": [[1520, 1289]],
+          "pages": 1,
+          "pixels": 1959280,
+          "astc6": 873760,
+          "png": 31661
+        }
+      }
+    },
+    {
+      "name": "animation-2",
+      "group": "animation",
+      "limit": 1536,
+      "inputCount": 25,
+      "unique": 25,
+      "used": 1160034,
+      "maxRectsTrials": [
+        {
+          "method": "MAX_EDGE",
+          "pages": 1,
+          "pixels": 1416024
+        },
+        {
+          "method": "FILL_WIDTH",
+          "pages": 1,
+          "pixels": 1507478
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 1,
+          "pixels": 1664960
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [[1138, 1106]],
+          "pages": 1,
+          "pixels": 1258628,
+          "astc6": 562400,
+          "png": 23825
+        },
+        "freeTex": {
+          "sizes": [[1529, 918]],
+          "pages": 1,
+          "pixels": 1403622,
+          "astc6": 624240,
+          "png": 24037
+        },
+        "maxRects": {
+          "sizes": [[1108, 1278]],
+          "pages": 1,
+          "pixels": 1416024,
+          "astc6": 630480,
+          "png": 24817
+        }
+      }
+    },
+    {
+      "name": "animation-3",
+      "group": "animation",
+      "limit": 1536,
+      "inputCount": 25,
+      "unique": 24,
+      "used": 1517777,
+      "maxRectsTrials": [
+        {
+          "method": "MAX_EDGE",
+          "pages": 1,
+          "pixels": 1898640
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 1,
+          "pixels": 1899592
+        },
+        {
+          "method": "FILL_WIDTH",
+          "pages": 1,
+          "pixels": 1919190
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [[1468, 1036]],
+          "pages": 1,
+          "pixels": 1520848,
+          "astc6": 678160,
+          "png": 27029
+        },
+        "freeTex": {
+          "sizes": [[1480, 1037]],
+          "pages": 1,
+          "pixels": 1534760,
+          "astc6": 683696,
+          "png": 27293
+        },
+        "maxRects": {
+          "sizes": [[1465, 1296]],
+          "pages": 1,
+          "pixels": 1898640,
+          "astc6": 846720,
+          "png": 29871
+        }
+      }
+    },
+    {
+      "name": "animation-4",
+      "group": "animation",
+      "limit": 1536,
+      "inputCount": 25,
+      "unique": 25,
+      "used": 1167331,
+      "maxRectsTrials": [
+        {
+          "method": "MAX_EDGE",
+          "pages": 1,
+          "pixels": 1351280
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 1,
+          "pixels": 1380852
+        },
+        {
+          "method": "FILL_WIDTH",
+          "pages": 1,
+          "pixels": 1447596
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [[1024, 1199]],
+          "pages": 1,
+          "pixels": 1227776,
+          "astc6": 547200,
+          "png": 23766
+        },
+        "freeTex": {
+          "sizes": [[1270, 1004]],
+          "pages": 1,
+          "pixels": 1275080,
+          "astc6": 569856,
+          "png": 23620
+        },
+        "maxRects": {
+          "sizes": [[1270, 1064]],
+          "pages": 1,
+          "pixels": 1351280,
+          "astc6": 603776,
+          "png": 23916
+        }
+      }
+    },
+    {
+      "name": "icons-1",
+      "group": "icons",
+      "limit": 512,
+      "inputCount": 80,
+      "unique": 80,
+      "used": 248320,
+      "maxRectsTrials": [
+        {
+          "method": "MAX_EDGE",
+          "pages": 2,
+          "pixels": 260800
+        },
+        {
+          "method": "FILL_WIDTH",
+          "pages": 2,
+          "pixels": 261776
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 2,
+          "pixels": 266208
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [[512, 500]],
+          "pages": 1,
+          "pixels": 256000,
+          "astc6": 115584,
+          "png": 11594
+        },
+        "freeTex": {
+          "sizes": [[512, 508]],
+          "pages": 1,
+          "pixels": 260096,
+          "astc6": 116960,
+          "png": 11496
+        },
+        "maxRects": {
+          "sizes": [
+            [504, 496],
+            [104, 104]
+          ],
+          "pages": 2,
+          "pixels": 260800,
+          "astc6": 116736,
+          "png": 10859
+        }
+      }
+    },
+    {
+      "name": "icons-2",
+      "group": "icons",
+      "limit": 512,
+      "inputCount": 80,
+      "unique": 80,
+      "used": 226176,
+      "maxRectsTrials": [
+        {
+          "method": "FILL_WIDTH",
+          "pages": 1,
+          "pixels": 238000
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 1,
+          "pixels": 238144
+        },
+        {
+          "method": "MAX_EDGE",
+          "pages": 2,
+          "pixels": 238928
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [[500, 468]],
+          "pages": 1,
+          "pixels": 234000,
+          "astc6": 104832,
+          "png": 9684
+        },
+        "freeTex": {
+          "sizes": [[488, 488]],
+          "pages": 1,
+          "pixels": 238144,
+          "astc6": 107584,
+          "png": 11070
+        },
+        "maxRects": {
+          "sizes": [[500, 476]],
+          "pages": 1,
+          "pixels": 238000,
+          "astc6": 107520,
+          "png": 9319
+        }
+      }
+    },
+    {
+      "name": "icons-3",
+      "group": "icons",
+      "limit": 512,
+      "inputCount": 80,
+      "unique": 80,
+      "used": 243072,
+      "maxRectsTrials": [
+        {
+          "method": "FILL_WIDTH",
+          "pages": 2,
+          "pixels": 256352
+        },
+        {
+          "method": "MAX_EDGE",
+          "pages": 2,
+          "pixels": 263088
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 2,
+          "pixels": 265440
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [[500, 500]],
+          "pages": 1,
+          "pixels": 250000,
+          "astc6": 112896,
+          "png": 10555
+        },
+        "freeTex": {
+          "sizes": [[508, 512]],
+          "pages": 1,
+          "pixels": 260096,
+          "astc6": 116960,
+          "png": 11433
+        },
+        "maxRects": {
+          "sizes": [
+            [500, 508],
+            [84, 28]
+          ],
+          "pages": 2,
+          "pixels": 256352,
+          "astc6": 115360,
+          "png": 10391
+        }
+      }
+    },
+    {
+      "name": "icons-4",
+      "group": "icons",
+      "limit": 512,
+      "inputCount": 80,
+      "unique": 80,
+      "used": 299648,
+      "maxRectsTrials": [
+        {
+          "method": "MAX_EDGE",
+          "pages": 2,
+          "pixels": 309600
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 2,
+          "pixels": 309600
+        },
+        {
+          "method": "FILL_WIDTH",
+          "pages": 2,
+          "pixels": 309600
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [
+            [500, 300],
+            [504, 308]
+          ],
+          "pages": 2,
+          "pixels": 305232,
+          "astc6": 137088,
+          "png": 12336
+        },
+        "freeTex": {
+          "sizes": [
+            [500, 504],
+            [240, 240]
+          ],
+          "pages": 2,
+          "pixels": 309600,
+          "astc6": 138496,
+          "png": 12429
+        },
+        "maxRects": {
+          "sizes": [
+            [500, 504],
+            [240, 240]
+          ],
+          "pages": 2,
+          "pixels": 309600,
+          "astc6": 138496,
+          "png": 12429
+        }
+      }
+    },
+    {
+      "name": "panels-1",
+      "group": "panels",
+      "limit": 512,
+      "inputCount": 32,
+      "unique": 32,
+      "used": 721558,
+      "maxRectsTrials": [
+        {
+          "method": "MAX_EDGE",
+          "pages": 4,
+          "pixels": 811488
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 4,
+          "pixels": 837201
+        },
+        {
+          "method": "FILL_WIDTH",
+          "pages": 5,
+          "pixels": 887299
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [
+            [504, 417],
+            [462, 417],
+            [506, 419],
+            [453, 335]
+          ],
+          "pages": 4,
+          "pixels": 766591,
+          "astc6": 343616,
+          "png": 17500
+        },
+        "freeTex": {
+          "sizes": [
+            [509, 512],
+            [509, 509],
+            [465, 491],
+            [415, 130]
+          ],
+          "pages": 4,
+          "pixels": 801954,
+          "astc6": 359536,
+          "png": 17804
+        },
+        "maxRects": {
+          "sizes": [
+            [504, 491],
+            [456, 504],
+            [510, 454],
+            [295, 348]
+          ],
+          "pages": 4,
+          "pixels": 811488,
+          "astc6": 362112,
+          "png": 17713
+        }
+      }
+    },
+    {
+      "name": "panels-2",
+      "group": "panels",
+      "limit": 512,
+      "inputCount": 32,
+      "unique": 32,
+      "used": 711324,
+      "maxRectsTrials": [
+        {
+          "method": "MAX_EDGE",
+          "pages": 4,
+          "pixels": 799147
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 4,
+          "pixels": 901922
+        },
+        {
+          "method": "FILL_WIDTH",
+          "pages": 5,
+          "pixels": 886894
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [
+            [459, 502],
+            [459, 500],
+            [441, 455],
+            [433, 234]
+          ],
+          "pages": 4,
+          "pixels": 761895,
+          "astc6": 342512,
+          "png": 17144
+        },
+        "freeTex": {
+          "sizes": [
+            [489, 492],
+            [449, 435],
+            [508, 451],
+            [324, 414]
+          ],
+          "pages": 4,
+          "pixels": 799147,
+          "astc6": 358160,
+          "png": 17579
+        },
+        "maxRects": {
+          "sizes": [
+            [489, 492],
+            [449, 435],
+            [508, 451],
+            [324, 414]
+          ],
+          "pages": 4,
+          "pixels": 799147,
+          "astc6": 358160,
+          "png": 17579
+        }
+      }
+    },
+    {
+      "name": "panels-3",
+      "group": "panels",
+      "limit": 512,
+      "inputCount": 32,
+      "unique": 32,
+      "used": 648133,
+      "maxRectsTrials": [
+        {
+          "method": "MAX_EDGE",
+          "pages": 4,
+          "pixels": 718314
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 4,
+          "pixels": 748065
+        },
+        {
+          "method": "FILL_WIDTH",
+          "pages": 4,
+          "pixels": 804535
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [
+            [492, 498],
+            [427, 492],
+            [490, 494]
+          ],
+          "pages": 3,
+          "pixels": 697160,
+          "astc6": 312256,
+          "png": 16662
+        },
+        "freeTex": {
+          "sizes": [
+            [506, 500],
+            [508, 504],
+            [511, 480]
+          ],
+          "pages": 3,
+          "pixels": 754312,
+          "astc6": 338560,
+          "png": 16976
+        },
+        "maxRects": {
+          "sizes": [
+            [486, 500],
+            [512, 461],
+            [499, 446],
+            [136, 123]
+          ],
+          "pages": 4,
+          "pixels": 718314,
+          "astc6": 323344,
+          "png": 16674
+        }
+      }
+    },
+    {
+      "name": "panels-4",
+      "group": "panels",
+      "limit": 512,
+      "inputCount": 32,
+      "unique": 32,
+      "used": 593406,
+      "maxRectsTrials": [
+        {
+          "method": "FILL_WIDTH",
+          "pages": 3,
+          "pixels": 681633
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 3,
+          "pixels": 690514
+        },
+        {
+          "method": "MAX_EDGE",
+          "pages": 4,
+          "pixels": 675097
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [
+            [472, 463],
+            [473, 458],
+            [433, 455]
+          ],
+          "pages": 3,
+          "pixels": 632185,
+          "astc6": 284688,
+          "png": 15334
+        },
+        "freeTex": {
+          "sizes": [
+            [503, 510],
+            [498, 504],
+            [512, 304]
+          ],
+          "pages": 3,
+          "pixels": 663170,
+          "astc6": 295968,
+          "png": 15380
+        },
+        "maxRects": {
+          "sizes": [
+            [452, 505],
+            [475, 484],
+            [489, 457]
+          ],
+          "pages": 3,
+          "pixels": 681633,
+          "astc6": 308064,
+          "png": 15798
+        }
+      }
+    },
+    {
+      "name": "strips-1",
+      "group": "strips",
+      "limit": 512,
+      "inputCount": 80,
+      "unique": 80,
+      "used": 329499,
+      "maxRectsTrials": [
+        {
+          "method": "MAX_AREA",
+          "pages": 2,
+          "pixels": 387046
+        },
+        {
+          "method": "MAX_EDGE",
+          "pages": 2,
+          "pixels": 391162
+        },
+        {
+          "method": "FILL_WIDTH",
+          "pages": 2,
+          "pixels": 406652
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [
+            [481, 369],
+            [482, 369]
+          ],
+          "pages": 2,
+          "pixels": 355347,
+          "astc6": 160704,
+          "png": 14504
+        },
+        "freeTex": {
+          "sizes": [
+            [502, 506],
+            [369, 340]
+          ],
+          "pages": 2,
+          "pixels": 379472,
+          "astc6": 170784,
+          "png": 15589
+        },
+        "maxRects": {
+          "sizes": [
+            [507, 507],
+            [379, 343]
+          ],
+          "pages": 2,
+          "pixels": 387046,
+          "astc6": 174992,
+          "png": 15715
+        }
+      }
+    },
+    {
+      "name": "strips-2",
+      "group": "strips",
+      "limit": 512,
+      "inputCount": 80,
+      "unique": 80,
+      "used": 329795,
+      "maxRectsTrials": [
+        {
+          "method": "FILL_WIDTH",
+          "pages": 2,
+          "pixels": 382515
+        },
+        {
+          "method": "MAX_EDGE",
+          "pages": 2,
+          "pixels": 386488
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 2,
+          "pixels": 427354
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [
+            [446, 402],
+            [445, 401]
+          ],
+          "pages": 2,
+          "pixels": 357737,
+          "astc6": 160800,
+          "png": 17286
+        },
+        "freeTex": {
+          "sizes": [
+            [510, 506],
+            [331, 388]
+          ],
+          "pages": 2,
+          "pixels": 386488,
+          "astc6": 173840,
+          "png": 16926
+        },
+        "maxRects": {
+          "sizes": [
+            [507, 505],
+            [465, 272]
+          ],
+          "pages": 2,
+          "pixels": 382515,
+          "astc6": 173008,
+          "png": 17293
+        }
+      }
+    },
+    {
+      "name": "strips-3",
+      "group": "strips",
+      "limit": 512,
+      "inputCount": 80,
+      "unique": 80,
+      "used": 338756,
+      "maxRectsTrials": [
+        {
+          "method": "MAX_EDGE",
+          "pages": 2,
+          "pixels": 384372
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 2,
+          "pixels": 398738
+        },
+        {
+          "method": "FILL_WIDTH",
+          "pages": 2,
+          "pixels": 423870
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [
+            [451, 407],
+            [451, 406]
+          ],
+          "pages": 2,
+          "pixels": 366663,
+          "astc6": 165376,
+          "png": 16892
+        },
+        "freeTex": {
+          "sizes": [
+            [496, 500],
+            [412, 331]
+          ],
+          "pages": 2,
+          "pixels": 384372,
+          "astc6": 173376,
+          "png": 17490
+        },
+        "maxRects": {
+          "sizes": [
+            [496, 500],
+            [412, 331]
+          ],
+          "pages": 2,
+          "pixels": 384372,
+          "astc6": 173376,
+          "png": 17490
+        }
+      }
+    },
+    {
+      "name": "strips-4",
+      "group": "strips",
+      "limit": 512,
+      "inputCount": 80,
+      "unique": 80,
+      "used": 346832,
+      "maxRectsTrials": [
+        {
+          "method": "MAX_EDGE",
+          "pages": 2,
+          "pixels": 401288
+        },
+        {
+          "method": "FILL_WIDTH",
+          "pages": 2,
+          "pixels": 404495
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 2,
+          "pixels": 453936
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [
+            [468, 411],
+            [468, 411]
+          ],
+          "pages": 2,
+          "pixels": 384696,
+          "astc6": 172224,
+          "png": 17828
+        },
+        "freeTex": {
+          "sizes": [
+            [507, 509],
+            [337, 425]
+          ],
+          "pages": 2,
+          "pixels": 401288,
+          "astc6": 180352,
+          "png": 18367
+        },
+        "maxRects": {
+          "sizes": [
+            [507, 509],
+            [337, 425]
+          ],
+          "pages": 2,
+          "pixels": 401288,
+          "astc6": 180352,
+          "png": 18367
+        }
+      }
+    },
+    {
+      "name": "mixed-1",
+      "group": "mixed",
+      "limit": 512,
+      "inputCount": 80,
+      "unique": 80,
+      "used": 315536,
+      "maxRectsTrials": [
+        {
+          "method": "MAX_EDGE",
+          "pages": 2,
+          "pixels": 349146
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 2,
+          "pixels": 380181
+        },
+        {
+          "method": "FILL_WIDTH",
+          "pages": 2,
+          "pixels": 384127
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [
+            [352, 473],
+            [349, 472]
+          ],
+          "pages": 2,
+          "pixels": 331224,
+          "astc6": 149152,
+          "png": 15770
+        },
+        "freeTex": {
+          "sizes": [
+            [510, 498],
+            [306, 311]
+          ],
+          "pages": 2,
+          "pixels": 349146,
+          "astc6": 155312,
+          "png": 15794
+        },
+        "maxRects": {
+          "sizes": [
+            [510, 498],
+            [306, 311]
+          ],
+          "pages": 2,
+          "pixels": 349146,
+          "astc6": 155312,
+          "png": 15794
+        }
+      }
+    },
+    {
+      "name": "mixed-2",
+      "group": "mixed",
+      "limit": 512,
+      "inputCount": 80,
+      "unique": 80,
+      "used": 353688,
+      "maxRectsTrials": [
+        {
+          "method": "MAX_EDGE",
+          "pages": 2,
+          "pixels": 388884
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 2,
+          "pixels": 397398
+        },
+        {
+          "method": "FILL_WIDTH",
+          "pages": 2,
+          "pixels": 419970
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [
+            [438, 430],
+            [437, 430]
+          ],
+          "pages": 2,
+          "pixels": 376250,
+          "astc6": 168192,
+          "png": 16509
+        },
+        "freeTex": {
+          "sizes": [
+            [484, 510],
+            [356, 399]
+          ],
+          "pages": 2,
+          "pixels": 388884,
+          "astc6": 174480,
+          "png": 16327
+        },
+        "maxRects": {
+          "sizes": [
+            [484, 510],
+            [356, 399]
+          ],
+          "pages": 2,
+          "pixels": 388884,
+          "astc6": 174480,
+          "png": 16327
+        }
+      }
+    },
+    {
+      "name": "mixed-3",
+      "group": "mixed",
+      "limit": 512,
+      "inputCount": 80,
+      "unique": 80,
+      "used": 336184,
+      "maxRectsTrials": [
+        {
+          "method": "MAX_EDGE",
+          "pages": 2,
+          "pixels": 374160
+        },
+        {
+          "method": "MAX_AREA",
+          "pages": 2,
+          "pixels": 400409
+        },
+        {
+          "method": "FILL_WIDTH",
+          "pages": 2,
+          "pixels": 424693
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [
+            [449, 391],
+            [449, 391]
+          ],
+          "pages": 2,
+          "pixels": 351118,
+          "astc6": 158400,
+          "png": 15904
+        },
+        "freeTex": {
+          "sizes": [
+            [512, 511],
+            [512, 214]
+          ],
+          "pages": 2,
+          "pixels": 371200,
+          "astc6": 167872,
+          "png": 16688
+        },
+        "maxRects": {
+          "sizes": [
+            [507, 501],
+            [363, 331]
+          ],
+          "pages": 2,
+          "pixels": 374160,
+          "astc6": 168896,
+          "png": 16571
+        }
+      }
+    },
+    {
+      "name": "mixed-4",
+      "group": "mixed",
+      "limit": 512,
+      "inputCount": 80,
+      "unique": 80,
+      "used": 349668,
+      "maxRectsTrials": [
+        {
+          "method": "MAX_AREA",
+          "pages": 2,
+          "pixels": 391314
+        },
+        {
+          "method": "FILL_WIDTH",
+          "pages": 2,
+          "pixels": 394301
+        },
+        {
+          "method": "MAX_EDGE",
+          "pages": 2,
+          "pixels": 394701
+        }
+      ],
+      "metrics": {
+        "spritecrate": {
+          "sizes": [
+            [474, 394],
+            [474, 394]
+          ],
+          "pages": 2,
+          "pixels": 373512,
+          "astc6": 166848,
+          "png": 17137
+        },
+        "freeTex": {
+          "sizes": [
+            [496, 508],
+            [359, 385]
+          ],
+          "pages": 2,
+          "pixels": 390183,
+          "astc6": 175280,
+          "png": 17143
+        },
+        "maxRects": {
+          "sizes": [
+            [496, 508],
+            [361, 386]
+          ],
+          "pages": 2,
+          "pixels": 391314,
+          "astc6": 176320,
+          "png": 17231
+        }
+      }
+    }
+  ]
+}

@@ -2,6 +2,8 @@
 
 `atlas.packMode` accepts `best` (default), `fast` and `deep`. The field is shared by core, Node SDK and CLI JSON configuration. Existing callers automatically use `best`; frame coordinates may change, while IDs, source dimensions and trim semantics keep their existing meaning.
 
+For a controlled comparison with Free Texture Packer Core and maxrects-packer, see [20 layout fixtures, per-set results and reproduction steps](../benchmarks/compare/).
+
 ## Geometry before pixels
 
 Preprocessing trims and deduplicates sprites once. The planner evaluates geometry only; the selected layout is composited and encoded once. Candidate attempts do not allocate atlas pixel arrays or run PNG encoding.
@@ -48,6 +50,18 @@ The four pages total 6,748,728 → 5,948,185 pixels (11.86% smaller), or 25.74 �
 A local Phaser 4.2.1 WebGL check rendered every optimized frame alongside its original PNG, with the same 300×300 source canvas: all 100 frames matched pixel-for-pixel, with nonblank-source checks. The standard Phaser 4/3 and PixiJS consumer suites also pass. These results are not YYRT device validation of the new layouts.
 
 Run `pnpm benchmark` for side-by-side `fast`/`best` results at 10, 100 and 500 synthetic sprites. It performs one warmup and three measured iterations per mode, reports median time, page count, total area, occupancy and cumulative process peak RSS. The core benchmark excludes decoding and PNG encoding. See [measured results](benchmark-packing.json); timings depend on machine/runtime and are not pass/fail test thresholds.
+
+### Build time versus area
+
+A [local 0.5.0 run](benchmark-modes-0.5.0.json) of `pnpm benchmark` measured the RGBA core on Apple M1 Pro, Node 24.21.0. It includes rotation and synthetic pixels, so it is a separate workload from the cross-packer benchmark.
+
+| Sprites | fast (ms) | best (ms) | fast pixels | best pixels |
+| ------- | --------: | --------: | ----------: | ----------: |
+| 10      |       0.4 |       6.9 |      21,000 |      13,552 |
+| 100     |       1.9 |      44.0 |     168,960 |     166,912 |
+| 500     |       9.7 |      24.3 |     786,432 |     786,432 |
+
+At 500 sprites both modes produced the same area on three pages. The additional search took longer with no space saving in this case.
 
 ## Offline optimality benchmark
 

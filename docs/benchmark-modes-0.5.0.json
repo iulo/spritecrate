@@ -1,0 +1,64 @@
+{
+  "version": "0.5.0",
+  "implementation": "multi-heuristic-size-search",
+  "node": "v24.21.0",
+  "platform": "darwin-arm64",
+  "cpu": "Apple M1 Pro",
+  "fixture": "self-generated seeded dimensions; RGBA core only; 1 warmup + 3 measurements; peak RSS is cumulative process high-water mark",
+  "cases": [
+    {
+      "count": 10,
+      "packMode": "fast",
+      "totalPixels": 21000,
+      "medianMs": 0.4097919999999995,
+      "pages": 1,
+      "occupancy": 0.5017619047619047,
+      "processPeakRssKiB": 50032
+    },
+    {
+      "count": 10,
+      "packMode": "best",
+      "totalPixels": 13552,
+      "medianMs": 6.875290999999997,
+      "pages": 1,
+      "occupancy": 0.7775236127508854,
+      "processPeakRssKiB": 60320
+    },
+    {
+      "count": 100,
+      "packMode": "fast",
+      "totalPixels": 168960,
+      "medianMs": 1.855084000000005,
+      "pages": 1,
+      "occupancy": 0.6978397253787879,
+      "processPeakRssKiB": 64976
+    },
+    {
+      "count": 100,
+      "packMode": "best",
+      "totalPixels": 166912,
+      "medianMs": 44.0155,
+      "pages": 1,
+      "occupancy": 0.7064021759969326,
+      "processPeakRssKiB": 72208
+    },
+    {
+      "count": 500,
+      "packMode": "fast",
+      "totalPixels": 786432,
+      "medianMs": 9.69745800000004,
+      "pages": 3,
+      "occupancy": 0.7549603780110677,
+      "processPeakRssKiB": 85936
+    },
+    {
+      "count": 500,
+      "packMode": "best",
+      "totalPixels": 786432,
+      "medianMs": 24.330917,
+      "pages": 3,
+      "occupancy": 0.7549603780110677,
+      "processPeakRssKiB": 107792
+    }
+  ]
+}
