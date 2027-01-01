@@ -24,7 +24,6 @@ export interface AtlasOptions {
   suffixInitialValue?: number;
   removeFileExtension?: boolean;
   prependFolderName?: boolean;
-  textureFormat?: TextureFormat;
   maxWidth?: number;
   maxHeight?: number;
   /** fast: single BSSF pass; best: bounded search; deep: additional size grids. */
@@ -58,6 +57,8 @@ export interface Frame {
 
 export interface AtlasPage {
   image: string;
+  /** Logical page stem shared by all encoded textures. */
+  baseName?: string;
   /** Explicit pixel format for externally encoded textures in JSON descriptors. */
   pixelFormat?: string;
   width: number;
@@ -85,9 +86,6 @@ export interface OutputFile {
   name: string;
   data: Uint8Array;
 }
-
-export const TEXTURE_FORMATS = ['png', 'jpg', 'webp', 'jpeg'] as const;
-export type TextureFormat = (typeof TEXTURE_FORMATS)[number];
 
 export const EXPORT_FORMATS = [
   'json-hash',

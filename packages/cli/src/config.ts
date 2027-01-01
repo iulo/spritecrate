@@ -3,16 +3,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Ajv } from 'ajv';
 import { AtlasError } from '@spritecrate/node';
-import type {
-  AstcPackOptions,
-  AtlasOptions,
-  ExportFormat,
-  ScaleMethod,
-  EncodingOptions,
-} from '@spritecrate/node';
+import type { TextureOutput, AtlasOptions, ExportFormat, ScaleMethod } from '@spritecrate/node';
 
-export interface Config extends EncodingOptions {
-  astc?: boolean | AstcPackOptions;
+export interface Config {
+  outputs?: TextureOutput[];
+  profile?: boolean;
   incremental?: boolean;
   force?: boolean;
   inputs: string[];

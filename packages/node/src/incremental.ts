@@ -1,3 +1,4 @@
+import type { PageOutputs } from './textures.js';
 import type { AstcReport } from './astc.js';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
@@ -9,7 +10,7 @@ import type { ImageStats } from './profile.js';
 declare const __SPRITECRATE_NODE_VERSION__: string;
 
 export interface Summary {
-  report: Report;
+  report: Report & { outputs: PageOutputs[] };
   images: ImageStats[];
 }
 export interface BuiltAtlas extends Summary {

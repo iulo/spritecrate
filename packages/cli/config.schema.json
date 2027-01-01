@@ -84,8 +84,16 @@
           "additionalProperties": false,
           "required": ["width", "height"],
           "properties": {
-            "width": { "type": "integer", "minimum": 1, "maximum": 8192 },
-            "height": { "type": "integer", "minimum": 1, "maximum": 8192 }
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8192
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8192
+            }
           }
         },
         "fixedSize": {
@@ -110,9 +118,6 @@
           "type": "string",
           "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
         },
-        "textureFormat": {
-          "enum": ["png", "jpg", "webp", "jpeg"]
-        },
         "removeFileExtension": {
           "type": "boolean"
         },
@@ -130,54 +135,118 @@
         }
       }
     },
-    "astc": {
-      "oneOf": [
-        { "type": "boolean" },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "only": { "type": "boolean" },
-            "blockSize": {
-              "enum": [
-                "4x4",
-                "5x4",
-                "5x5",
-                "6x5",
-                "6x6",
-                "8x5",
-                "8x6",
-                "8x8",
-                "10x5",
-                "10x6",
-                "10x8",
-                "10x10",
-                "12x10",
-                "12x12"
-              ]
-            },
-            "quality": {
-              "enum": ["fastest", "fast", "medium", "thorough", "verythorough", "exhaustive"]
-            },
-            "colorSpace": { "enum": ["linear", "srgb"] },
-            "flipY": { "type": "boolean" },
-            "premultiply": { "type": "boolean" },
-            "minimumPsnr": { "type": "number", "minimum": 0, "maximum": 100 }
-          }
-        }
-      ]
+    "incremental": {
+      "type": "boolean"
     },
-    "pngCompressionLevel": { "type": "integer", "minimum": 0, "maximum": 9 },
-    "pngFilter": { "enum": ["auto", "on", "off"] },
-    "incremental": { "type": "boolean" },
-    "force": { "type": "boolean" },
-    "profile": { "type": "boolean" },
+    "force": {
+      "type": "boolean"
+    },
+    "profile": {
+      "type": "boolean"
+    },
     "scale": {
       "type": "number",
       "exclusiveMinimum": 0
     },
     "scaleMethod": {
       "enum": ["BILINEAR", "NEAREST_NEIGHBOR", "BICUBIC", "HERMITE", "BEZIER"]
+    },
+    "outputs": {
+      "type": "array",
+      "description": "The first texture is referenced by the descriptor. Ordered variants share one layout.",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "enum": ["png", "jpg", "webp", "jpeg", "astc"]
+          },
+          {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "png"
+              },
+              "nameSuffix": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9._-]*$"
+              },
+              "compressionLevel": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9
+              },
+              "filter": {
+                "enum": ["auto", "on", "off"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "astc"
+              },
+              "nameSuffix": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9._-]*$"
+              },
+              "blockSize": {
+                "enum": [
+                  "4x4",
+                  "5x4",
+                  "5x5",
+                  "6x5",
+                  "6x6",
+                  "8x5",
+                  "8x6",
+                  "8x8",
+                  "10x5",
+                  "10x6",
+                  "10x8",
+                  "10x10",
+                  "12x10",
+                  "12x12"
+                ]
+              },
+              "quality": {
+                "enum": ["fastest", "fast", "medium", "thorough", "verythorough", "exhaustive"]
+              },
+              "colorSpace": {
+                "enum": ["linear", "srgb"]
+              },
+              "flipY": {
+                "type": "boolean"
+              },
+              "premultiply": {
+                "type": "boolean"
+              },
+              "minimumPsnr": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "enum": ["jpg", "jpeg", "webp"]
+              },
+              "nameSuffix": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9._-]*$"
+              }
+            }
+          }
+        ]
+      }
     }
   }
 }

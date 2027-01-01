@@ -1,3 +1,4 @@
+import { AtlasError } from '@spritecrate/core';
 import { performance } from 'node:perf_hooks';
 
 export interface ImageStats {
@@ -16,6 +17,12 @@ export interface BuildProfile {
 export class Profiler {
   readonly data: BuildProfile = { timingsMs: {}, images: [] };
   private previous = performance.now();
+
+  static start(profile = false): Profiler | undefined {
+    if (typeof profile !== 'boolean')
+      throw new AtlasError('INVALID_OPTIONS', 'profile must be boolean');
+    return profile ? new Profiler() : undefined;
+  }
 
   end(stage: string): void {
     const now = performance.now();

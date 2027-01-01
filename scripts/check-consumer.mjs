@@ -118,9 +118,9 @@ const core = packPixels({ sprites: [{ id: 'x', width: 1, height: 1, pixels: new 
 if (core.pages.length !== 1) throw new Error('core consumer failed');
 const result = await pack({ inputs: ['assets/*.png'], format: 'phaser4' });
 await writeOutput(result.files, { directory: 'sdk-output' });
-const request:PackRequest={inputs:['assets/*.png'],pngCompressionLevel:7,pngFilter:'off',profile:true};
+const request:PackRequest={inputs:['assets/*.png'],outputs:[{type:'png',compressionLevel:7,filter:'off'}],profile:true};
 if(process.env.ASTCENC){
-  const compressed=await pack({inputs:request.inputs,astc:{only:true,blockSize:'5x5',quality:'fastest'}});
+  const compressed=await pack({inputs:request.inputs,outputs:[{type:'astc',blockSize:'5x5',quality:'fastest'}]});
   const page:AstcReport=compressed.report.astc![0];
   const encoded=await encodeAstc(result.files[0],{blockSize:'5x5',quality:'fastest'});
   if(page.sourceKind!=='rgba'||page.ktxSha256!==encoded.report.ktxSha256)throw new Error('ASTC SDK mismatch');
@@ -130,7 +130,7 @@ if(batch.length!==2||batch[1].report.profile?.images[0].pngFilter!=='off')throw 
 const output={directory:'incremental-output',incremental:true};
 await packToDirectory(request,output);
 if((await packToDirectory(request,output)).report.cache!=='hit')throw new Error('cache miss');
-const restored=await split({image:'assets/a.png',grid:{width:2,height:3},pngFilter:'on',profile:true});
+const restored=await split({image:'assets/a.png',grid:{width:2,height:3},png:{filter:'on'},profile:true});
 if(restored.report.profile?.images[0].pngFilter!=='on')throw new Error('split profile missing');
 for (const format of ['pixijs', 'cocos2d'] as const) {
   const output = await pack({ inputs: ['assets/*.png'], format });
@@ -163,7 +163,8 @@ for (const format of ['pixijs', 'cocos2d'] as const) {
           'spritecrate',
           'pack',
           'assets/*.png',
-          '--astc-only',
+          '--outputs',
+          'astc',
           '--astc-quality',
           'fastest',
           '--out-dir',

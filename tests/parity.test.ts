@@ -85,10 +85,11 @@ describe('Split images and atlas descriptors', () => {
           maxHeight: 3,
           extrude: 0,
           padding: 0,
-          textureFormat: 'webp',
+
           suffix: '_p',
           suffixInitialValue: 7,
         },
+        outputs: ['webp'],
         format,
       });
       expect(result.files.slice(0, 2).map((file) => file.name)).toEqual([
@@ -157,7 +158,8 @@ describe('Pack image formats, scale and names', () => {
     const original = sprite('hero.png', 4, 4);
     const result = await pack({
       inputs: [{ id: original.id, data: await png(original) }],
-      atlas: { textureFormat, extrude: 0 },
+      outputs: [textureFormat],
+      atlas: { extrude: 0 },
       format: 'phaser4',
     });
     const image = result.files[0]!;
@@ -224,7 +226,8 @@ describe('Pack image formats, scale and names', () => {
         format: 'phaser-hash',
         scale: 2,
         scaleMethod: 'NEAREST_NEIGHBOR',
-        atlas: { textureFormat: 'jpg', removeFileExtension: true },
+        outputs: ['jpg'],
+        atlas: { removeFileExtension: true },
       }),
     );
     await promisify(execFile)(
@@ -236,7 +239,7 @@ describe('Pack image formats, scale and names', () => {
         'atlas.config.json',
         '--scale',
         '0.5',
-        '--texture-format',
+        '--outputs',
         'webp',
       ],
       { cwd },
@@ -279,7 +282,7 @@ describe('Additional exporters', () => {
       ['old-css', 'css', 'width:8px'],
     ] as const;
     for (const [format, extension, signature] of expected) {
-      const result = await pack({ inputs, format, atlas: { textureFormat: 'webp' } });
+      const result = await pack({ inputs, format, outputs: ['webp'] });
       const [image, doc] = result.files;
       expect(doc!.name).toBe(`atlas.${extension}`);
       const content = Buffer.from(doc!.data).toString('utf8');

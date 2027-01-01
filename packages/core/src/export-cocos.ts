@@ -1,4 +1,4 @@
-import { replaceExtension, plistFile, pixelFormat } from './export-text.js';
+import { descriptorFile, plistFile, pixelFormat } from './export-text.js';
 import type { AtlasPage, OutputFile } from './model.js';
 
 export function exportCocos(pages: readonly AtlasPage[]): OutputFile[] {
@@ -24,7 +24,7 @@ export function exportCocos(pages: readonly AtlasPage[]): OutputFile[] {
         ];
       }),
     );
-    return plistFile(replaceExtension(page.image, 'plist'), {
+    return plistFile(descriptorFile(page, 'plist'), {
       frames,
       metadata: {
         format: 3,

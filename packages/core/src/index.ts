@@ -4,7 +4,6 @@ export { exportAtlas } from './export.js';
 export { resolveOptions } from './options.js';
 export {
   EXPORT_FORMATS,
-  TEXTURE_FORMATS,
   AtlasError,
   MAX_IMAGE_PIXELS,
   MAX_TOTAL_PIXELS,
@@ -22,7 +21,6 @@ export type {
   Report,
   OutputFile,
   ExportFormat,
-  TextureFormat,
   Exporter,
   ErrorCode,
   ResolvedOptions,

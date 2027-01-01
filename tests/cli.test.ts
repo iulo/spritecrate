@@ -186,8 +186,7 @@ describe('PNG and incremental CLI', () => {
       path.join(cwd, 'config.json'),
       JSON.stringify({
         inputs: ['*.png'],
-        pngCompressionLevel: 7,
-        pngFilter: 'on',
+        outputs: [{ type: 'png', compressionLevel: 7, filter: 'on' }],
         incremental: true,
         profile: true,
       }),
@@ -249,7 +248,7 @@ describe('PNG and incremental CLI', () => {
     ['pack', '--png-level', '10'],
     ['pack', '--png-level', ''],
     ['pack', '--png-filter', 'yes'],
-    ['pack', '--texture-format', 'jpg', '--png-level', '9'],
+    ['pack', '--outputs', 'jpg', '--png-level', '9'],
     ['split', 'a.png', '--incremental'],
     ['split', 'a.png', '--force'],
   ])('rejects incompatible or invalid flags %s %s %s', async (...args: string[]) => {
@@ -261,7 +260,7 @@ describe('PNG and incremental CLI', () => {
     const cwd = await setup();
     await writeFile(
       path.join(cwd, 'config.json'),
-      JSON.stringify({ pngCompressionLevel: 3.5, incremental: 'yes' }),
+      JSON.stringify({ outputs: [{ type: 'png', compressionLevel: 3.5 }] }),
     );
     await expect(
       exec(process.execPath, [bin, 'pack', '--config', 'config.json', '--json'], { cwd }),

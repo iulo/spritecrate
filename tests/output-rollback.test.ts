@@ -24,7 +24,7 @@ it('restores the previous files and cache when the final manifest rename fails',
     force: false,
     build: async () => ({
       files: ['a.png', 'a.json'].map((name) => ({ name, data: new TextEncoder().encode(key) })),
-      report: { inputCount: 1, uniqueCount: 1, pageCount: 1, occupancy: 1 },
+      report: { inputCount: 1, uniqueCount: 1, pageCount: 1, occupancy: 1, outputs: [] },
       images: [],
     }),
   });

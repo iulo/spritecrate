@@ -1,4 +1,4 @@
-import { frameData, jsonFile, replaceExtension, pixelFormat } from './export-text.js';
+import { frameData, jsonFile, descriptorFile, pixelFormat } from './export-text.js';
 import { exportAdditional, restrictedFormats } from './export-additional.js';
 import { exportCocos } from './export-cocos.js';
 import { AtlasError, EXPORT_FORMATS } from './model.js';
@@ -58,7 +58,7 @@ export function exportAtlas(
   )
     return exportAdditional(pages, format, name);
   return pages.map((page) =>
-    jsonFile(replaceExtension(page.image, 'json'), {
+    jsonFile(descriptorFile(page, 'json'), {
       frames:
         format === 'json-hash' || format === 'pixijs' || format === 'phaser-hash'
           ? Object.fromEntries(page.frames.map((frame) => [frame.id, frameData(frame)]))
@@ -74,7 +74,7 @@ export function exportAtlas(
           ? {
               related_multi_packs: pages
                 .filter((other) => other !== page)
-                .map((other) => replaceExtension(other.image, 'json')),
+                .map((other) => descriptorFile(other, 'json')),
             }
           : {}),
       },

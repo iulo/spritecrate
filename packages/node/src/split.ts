@@ -4,12 +4,17 @@ import { AtlasError, MAX_SPRITES, MAX_TOTAL_PIXELS, split as splitPixels } from 
 import type { GridOptions, OutputFile, SplitPage } from '@spritecrate/core';
 import { parseAtlas } from './atlas-metadata.js';
 import { Profiler, type BuildProfile } from './profile.js';
-import { decodeImage, encodeImage, encodingOptions, type EncodingOptions } from './image.js';
+import { decodeImage, encodeImage, resolvePng, type PngOptions } from './image.js';
 
-export type SplitRequest = EncodingOptions & { cwd?: string; keepTrim?: boolean } & (
-    | { image: string | Uint8Array; grid: GridOptions }
-    | { atlas: string; image?: string | Uint8Array }
-  );
+export type SplitRequest = {
+  png?: PngOptions;
+  profile?: boolean;
+  cwd?: string;
+  keepTrim?: boolean;
+} & (
+  | { image: string | Uint8Array; grid: GridOptions }
+  | { atlas: string; image?: string | Uint8Array }
+);
 export interface SplitOutput {
   files: OutputFile[];
   report: { frameCount: number; pageCount: number; profile?: BuildProfile };
@@ -64,8 +69,20 @@ function outputName(id: string): string {
 }
 
 export async function split(request: SplitRequest): Promise<SplitOutput> {
-  const encoding = encodingOptions(request, 'png');
-  const profiler = encoding.profile ? new Profiler() : undefined;
+  if (
+    ['outputs', 'astc', 'pngCompressionLevel', 'pngFilter'].some((key) =>
+      Object.hasOwn(request, key),
+    )
+  )
+    throw new AtlasError(
+      'INVALID_OPTIONS',
+      'Split outputs PNG files. Use the png object for its settings.',
+    );
+  const encoding = {
+    type: 'png' as const,
+    ...resolvePng(request.png === undefined ? {} : request.png),
+  };
+  const profiler = Profiler.start(request.profile);
   const cwd = request.cwd ?? process.cwd();
   let totalPixels = 0;
   const load = async (input: string | Uint8Array) => {
@@ -142,7 +159,6 @@ export async function split(request: SplitRequest): Promise<SplitOutput> {
         sprite.pixels,
         sprite.width,
         sprite.height,
-        'png',
         encoding,
         name,
         profiler?.data.images,

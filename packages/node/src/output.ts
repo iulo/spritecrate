@@ -79,7 +79,7 @@ export async function writeAtlas(directory: string, atlas: BuiltAtlas): Promise<
   );
 }
 
-function validateFiles(files: readonly OutputFile[]): Set<string> {
+export function validateFiles(files: readonly OutputFile[]): Set<string> {
   const names = new Set<string>();
   for (const file of files) {
     if (

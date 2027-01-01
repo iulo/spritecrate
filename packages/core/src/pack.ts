@@ -46,7 +46,10 @@ export function pack(request: {
     pages.push(page);
   }
   pages.forEach((page, index) => {
-    page.image = `${options.name}${pages.length > 1 ? `${options.suffix}${options.suffixInitialValue + index}` : ''}.${options.textureFormat}`;
+    page.baseName =
+      options.name +
+      (pages.length > 1 ? options.suffix + (options.suffixInitialValue + index) : '');
+    page.image = page.baseName + '.png';
   });
   return {
     pages,

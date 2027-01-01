@@ -3,7 +3,7 @@ import {
   jsonFile,
   pixelFormat,
   plistFile,
-  replaceExtension,
+  descriptorFile,
   textFile,
   xmlText,
 } from './export-text.js';
@@ -49,7 +49,7 @@ function xml(page: AtlasPage, starling: boolean): OutputFile {
   });
   const meta = starling ? '' : ` scale="1" format="${pixelFormat(page.image)}"`;
   return textFile(
-    replaceExtension(page.image, 'xml'),
+    descriptorFile(page, 'xml'),
     `<?xml version="1.0" encoding="UTF-8"?>
 <TextureAtlas imagePath="${attr(page.image)}" width="${page.width}" height="${page.height}"${meta}>
 ${rows.join('\n')}
@@ -73,11 +73,11 @@ function css(page: AtlasPage): OutputFile {
       : '';
     return `.${selector}{display:inline-block;overflow:hidden;background:url(${JSON.stringify(page.image)}) no-repeat ${-x}px ${-y}px;width:${w}px;height:${h}px;${rotate}${trim}}`;
   });
-  return textFile(replaceExtension(page.image, 'css'), `${rows.join('\n')}\n`);
+  return textFile(descriptorFile(page, 'css'), `${rows.join('\n')}\n`);
 }
 
 function godot(page: AtlasPage, tileset: boolean): OutputFile {
-  return jsonFile(replaceExtension(page.image, tileset ? 'tpset' : 'tpsheet'), {
+  return jsonFile(descriptorFile(page, tileset ? 'tpset' : 'tpsheet'), {
     textures: [
       {
         image: page.image,
@@ -146,7 +146,7 @@ function unity(page: AtlasPage): OutputFile {
   if (new Set(rows.map((row) => row.split(';')[0])).size !== rows.length)
     throw new AtlasError('DUPLICATE_ID', 'Unity filename escaping produced duplicate sprite names');
   return textFile(
-    replaceExtension(page.image, 'tpsheet'),
+    descriptorFile(page, 'tpsheet'),
     `# Sprite sheet data for Unity (TexturePacker Importer)
 :format=40300
 :texture=${page.image}
@@ -181,7 +181,7 @@ export function exportAdditional(
       case 'unity3d':
         return unity(page);
       case 'uikit':
-        return plistFile(replaceExtension(page.image, 'plist'), {
+        return plistFile(descriptorFile(page, 'plist'), {
           frames: frames(({ frame, spriteSourceSize: crop, sourceSize: source }) => ({
             ...frame,
             oX: crop.x,
@@ -192,12 +192,12 @@ export function exportAdditional(
           meta: { image: page.image, width: page.width, height: page.height },
         });
       case 'egret2d':
-        return jsonFile(replaceExtension(page.image, 'json'), {
+        return jsonFile(descriptorFile(page, 'json'), {
           file: page.image,
           frames: frames(({ frame }) => ({ ...frame, hw: frame.w / 2, hh: frame.h / 2 })),
         });
       case 'unreal':
-        return jsonFile(replaceExtension(page.image, 'paper2dsprites'), {
+        return jsonFile(descriptorFile(page, 'paper2dsprites'), {
           frames: frames((frame) => ({ ...frameData(frame), pivot: { x: 0.5, y: 0.5 } })),
           meta: {
             app: 'https://github.com/iulo/spritecrate',

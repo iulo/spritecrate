@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, constants, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -42,10 +42,6 @@ export interface AstcOptions {
   premultiply?: boolean;
   minimumPsnr?: number;
 }
-export interface AstcPackOptions extends AstcOptions {
-  /** Replace the fallback with a KTX texture and reference it directly. */
-  only?: boolean;
-}
 export interface AstcReport extends Required<AstcOptions> {
   sourceKind: 'image' | 'rgba';
   source?: string;
@@ -76,17 +72,15 @@ const defaults: Required<AstcOptions> = {
   minimumPsnr: 0,
 };
 
-function resolveAstc(value: boolean | AstcOptions | undefined): Required<AstcOptions> | undefined {
-  if (value === undefined || value === false) return;
+export function resolveAstc(value: AstcOptions): Required<AstcOptions> {
   if (
-    value !== true &&
-    (!value ||
-      typeof value !== 'object' ||
-      Array.isArray(value) ||
-      Object.keys(value).some((key) => !Object.hasOwn(defaults, key)))
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Object.keys(value).some((key) => !Object.hasOwn(defaults, key))
   )
-    throw new AtlasError('INVALID_OPTIONS', 'Expected astc boolean or ASTC options');
-  const options = { ...defaults, ...(value === true ? {} : value) };
+    throw new AtlasError('INVALID_OPTIONS', 'Expected ASTC options');
+  const options = { ...defaults, ...value };
   if (
     !ASTC_BLOCKS.includes(options.blockSize) ||
     !ASTC_QUALITIES.includes(options.quality) ||
@@ -104,32 +98,37 @@ function resolveAstc(value: boolean | AstcOptions | undefined): Required<AstcOpt
   return options;
 }
 
-export function resolvePackAstc(
-  value: boolean | AstcPackOptions | undefined,
-): Required<AstcPackOptions> | undefined {
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    const { only = false, ...options } = value;
-    if (typeof only !== 'boolean')
-      throw new AtlasError('INVALID_OPTIONS', 'astc.only must be boolean');
-    return { ...resolveAstc(options)!, only };
-  }
-  const options = resolveAstc(value);
-  return options ? { ...options, only: false } : undefined;
-}
-
 export interface Encoder {
   program: string;
   version: string;
   identity: string;
 }
 
-export async function astcEncoder(): Promise<Encoder> {
-  // Executable selection belongs to the host, never a downloaded project config.
-  const program = process.env.ASTCENC ? path.resolve(process.env.ASTCENC) : 'astcenc';
+// Resolve the same executable for the probe, fingerprint and actual work.
+async function findEncoder(): Promise<string> {
+  if (process.env.ASTCENC) return path.resolve(process.env.ASTCENC);
+  const name = process.platform === 'win32' ? 'astcenc.exe' : 'astcenc';
+  for (const directory of (process.env.PATH ?? '').split(path.delimiter)) {
+    if (!directory) continue;
+    const program = path.resolve(directory, name);
+    try {
+      await access(program, constants.X_OK);
+      return program;
+    } catch {
+      // Continue searching PATH for an executable candidate.
+    }
+  }
+  throw new Error('astcenc not found');
+}
+
+export async function astcEncoder(fingerprint = false): Promise<Encoder> {
   let identity: string;
+  let program: string;
   try {
+    program = await findEncoder();
     const { stdout } = await run(program, ['-version'], { timeout: 10000, windowsHide: true });
     identity = stdout.split(/\r?\n/)[0]!.trim();
+    if (fingerprint) identity += ' ' + sha(await readFile(program));
   } catch {
     throw new AtlasError(
       'ASTC_FAILED',
@@ -306,7 +305,6 @@ export async function encodeAstc(
   options: AstcOptions = {},
 ): Promise<AstcOutput> {
   const settings = resolveAstc(options);
-  if (!settings) throw new AtlasError('INVALID_OPTIONS', 'Expected ASTC options');
   if (
     !source ||
     typeof source.name !== 'string' ||

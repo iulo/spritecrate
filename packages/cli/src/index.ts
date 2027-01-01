@@ -10,15 +10,17 @@ import {
   VERSION,
   EXPORT_FORMATS,
   SCALE_METHODS,
+  TEXTURE_FORMATS,
 } from '@spritecrate/node';
 import type {
   ExportFormat,
   ScaleMethod,
   TextureFormat,
-  EncodingOptions,
+  TextureOutput,
+  PngOptions,
   BuildProfile,
   PngFilter,
-  AstcPackOptions,
+  AstcOptions,
 } from '@spritecrate/node';
 import { loadConfig } from './config.js';
 
@@ -32,7 +34,7 @@ Usage: spritecrate pack [glob ...] [options]
   --out-dir <dir>   Output directory (pack: dist/atlas, split: dist/sprites)
   --name <name>     Atlas basename (default: atlas)
   --format <name>   ${EXPORT_FORMATS.join(' | ')}
-  --texture-format <name>  png | jpg | webp (pack)
+  --outputs <list>  Comma-separated textures (png, webp, jpg, astc). First is referenced by metadata. Default: png
   --scale <number>         Resize input sprites before packing
   --scale-method <name>    ${SCALE_METHODS.join(' | ')}
   --remove-file-extension  Strip extensions from frame ids
@@ -43,8 +45,8 @@ Usage: spritecrate pack [glob ...] [options]
   --padding <px>           Grid padding on each side of each cell
   --png-level <0-9>  Lossless PNG compression level (default: 9)
   --png-filter <mode>  auto (smaller file), on or off
-  --astc           Add an ASTC KTX 1 texture per PNG page (requires astcenc)
-  --astc-only      Write KTX and JSON without fallback PNGs
+  Use --outputs astc for KTX only or --outputs png,astc for both. Requires astcenc.
+  Encoder flags apply to all selected outputs of that type.
   --astc-block <size>       2D block size (default: 4x4)
   --astc-quality <preset>   fastest, fast, medium, thorough (default), verythorough, exhaustive
   --astc-color-space <mode> linear (default) or srgb
@@ -70,7 +72,7 @@ async function main(): Promise<void> {
         'out-dir': { type: 'string' },
         name: { type: 'string' },
         format: { type: 'string' },
-        'texture-format': { type: 'string' },
+        outputs: { type: 'string' },
         scale: { type: 'string' },
         'scale-method': { type: 'string' },
         'remove-file-extension': { type: 'boolean' },
@@ -84,8 +86,6 @@ async function main(): Promise<void> {
         image: { type: 'string' },
         'png-level': { type: 'string' },
         'png-filter': { type: 'string' },
-        astc: { type: 'boolean' },
-        'astc-only': { type: 'boolean' },
         'astc-block': { type: 'string' },
         'astc-quality': { type: 'string' },
         'astc-color-space': { type: 'string' },
@@ -119,16 +119,10 @@ async function main(): Promise<void> {
   const level = values['png-level'];
   if (level !== undefined && (typeof level !== 'string' || !/^\d$/.test(level)))
     throw new AtlasError('INVALID_OPTIONS', '--png-level must be a digit from 0 to 9');
-  function encoding(config: EncodingOptions = {}): EncodingOptions {
-    const pngCompressionLevel = level === undefined ? config.pngCompressionLevel : Number(level);
-    const pngFilter = (values['png-filter'] as PngFilter | undefined) ?? config.pngFilter;
-    return {
-      ...(pngCompressionLevel === undefined ? {} : { pngCompressionLevel }),
-      ...(pngFilter === undefined ? {} : { pngFilter }),
-      profile: Boolean(values.profile ?? config.profile),
-    };
-  }
-  const hasAstcFlag = Object.keys(values).some((key) => key === 'astc' || key.startsWith('astc-'));
+  const png: PngOptions = {};
+  if (level !== undefined) png.compressionLevel = Number(level);
+  if (typeof values['png-filter'] === 'string') png.filter = values['png-filter'] as PngFilter;
+  const hasAstcFlag = Object.keys(values).some((key) => key.startsWith('astc-'));
   if (positionals[0] === 'split') {
     const packFlags = [
       'config',
@@ -136,7 +130,7 @@ async function main(): Promise<void> {
       'force',
       'name',
       'format',
-      'texture-format',
+      'outputs',
       'scale',
       'scale-method',
       'remove-file-extension',
@@ -150,7 +144,11 @@ async function main(): Promise<void> {
     if (!input || positionals.length !== 2)
       throw new AtlasError('INVALID_OPTIONS', 'split requires one atlas or image path');
     const grid = ['width', 'height', 'padding'].some((flag) => values[flag] !== undefined);
-    const options = { ...encoding(), keepTrim: Boolean(values['keep-trim']) };
+    const options = {
+      png,
+      profile: Boolean(values.profile),
+      keepTrim: Boolean(values['keep-trim']),
+    };
     if (grid && (values.image !== undefined || values['keep-trim']))
       throw new AtlasError('INVALID_OPTIONS', 'Grid splitting does not use --image or --keep-trim');
     const result = await split(
@@ -195,9 +193,6 @@ async function main(): Promise<void> {
   const atlas = {
     ...config.atlas,
     ...(values.name !== undefined ? { name: values.name as string } : {}),
-    ...(values['texture-format'] === undefined
-      ? {}
-      : { textureFormat: values['texture-format'] as TextureFormat }),
     ...(values['remove-file-extension'] ? { removeFileExtension: true } : {}),
     ...(values['no-prepend-folder-name'] ? { prependFolderName: false } : {}),
     ...(typeof values.suffix === 'string' ? { suffix: values.suffix } : {}),
@@ -205,27 +200,43 @@ async function main(): Promise<void> {
       ? {}
       : { suffixInitialValue: Number(values['suffix-initial-value']) }),
   };
-  const astc: AstcPackOptions = typeof config.astc === 'object' ? { ...config.astc } : {};
-  if (values.astc && values['astc-only'])
-    throw new AtlasError('INVALID_OPTIONS', 'Use either --astc or --astc-only');
-  if (values.astc) astc.only = false;
-  if (values['astc-only']) astc.only = true;
+  const astc: AstcOptions = {};
   if (values['astc-flip-y']) astc.flipY = true;
   if (values['astc-premultiply']) astc.premultiply = true;
   if (typeof values['astc-block'] === 'string')
-    astc.blockSize = values['astc-block'] as NonNullable<AstcPackOptions['blockSize']>;
+    astc.blockSize = values['astc-block'] as NonNullable<AstcOptions['blockSize']>;
   if (typeof values['astc-quality'] === 'string')
-    astc.quality = values['astc-quality'] as NonNullable<AstcPackOptions['quality']>;
+    astc.quality = values['astc-quality'] as NonNullable<AstcOptions['quality']>;
   if (typeof values['astc-color-space'] === 'string')
-    astc.colorSpace = values['astc-color-space'] as NonNullable<AstcPackOptions['colorSpace']>;
+    astc.colorSpace = values['astc-color-space'] as NonNullable<AstcOptions['colorSpace']>;
   if (typeof values['astc-min-psnr'] === 'string') {
     if (!values['astc-min-psnr'].trim())
       throw new AtlasError('INVALID_OPTIONS', 'Expected a minimum PSNR');
     astc.minimumPsnr = Number(values['astc-min-psnr']);
   }
+  const selected: TextureOutput[] =
+    typeof values.outputs === 'string'
+      ? values.outputs.split(',').map((value) => {
+          const type = value.trim() as TextureFormat;
+          if (!TEXTURE_FORMATS.includes(type))
+            throw new AtlasError('INVALID_OPTIONS', 'Unknown texture output: ' + value);
+          return type;
+        })
+      : (config.outputs ?? ['png']);
+  const outputs = selected.map((entry): Exclude<TextureOutput, string> => {
+    const output: Exclude<TextureOutput, string> =
+      typeof entry === 'string' ? { type: entry } : entry;
+    if (output.type === 'astc') return { ...output, ...astc };
+    if (output.type === 'png') return { ...output, ...png };
+    return output;
+  });
+  if (hasAstcFlag && !outputs.some((output) => output.type === 'astc'))
+    throw new AtlasError('INVALID_OPTIONS', 'ASTC options require astc in --outputs');
+  if (Object.keys(png).length && !outputs.some((output) => output.type === 'png'))
+    throw new AtlasError('INVALID_OPTIONS', 'PNG options require png in --outputs');
   const request = {
-    ...(config.astc || hasAstcFlag ? { astc } : {}),
-    ...encoding(config),
+    outputs,
+    profile: Boolean(values.profile ?? config.profile),
     inputs,
     cwd: cliInputs.length ? process.cwd() : cwd,
     atlas,

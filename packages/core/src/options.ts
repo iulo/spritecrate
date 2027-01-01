@@ -1,4 +1,4 @@
-import { AtlasError, MAX_SPRITES, TEXTURE_FORMATS } from './model.js';
+import { AtlasError, MAX_SPRITES } from './model.js';
 import type { AtlasOptions, ResolvedOptions } from './model.js';
 
 const defaults: ResolvedOptions = {
@@ -7,7 +7,6 @@ const defaults: ResolvedOptions = {
   suffixInitialValue: 0,
   removeFileExtension: false,
   prependFolderName: true,
-  textureFormat: 'png',
   maxWidth: 2048,
   maxHeight: 2048,
   packMode: 'best',
@@ -33,8 +32,6 @@ export function resolveOptions(options: AtlasOptions = {}): ResolvedOptions {
       throw new AtlasError('INVALID_OPTIONS', `Unknown atlas option: ${key}`);
   }
   const resolved = { ...defaults, ...options };
-  if (!TEXTURE_FORMATS.includes(resolved.textureFormat))
-    throw new AtlasError('INVALID_OPTIONS', 'textureFormat must be png, jpg or webp');
   if (typeof resolved.suffix !== 'string' || !/^[a-zA-Z0-9._-]*$/.test(resolved.suffix))
     throw new AtlasError(
       'INVALID_OPTIONS',
@@ -114,7 +111,6 @@ export function resolveOptions(options: AtlasOptions = {}): ResolvedOptions {
   ) {
     throw new AtlasError('INVALID_OPTIONS', 'Fixed dimensions must be powers of two');
   }
-  if (resolved.textureFormat === 'jpeg') resolved.textureFormat = 'jpg';
   return resolved;
 }
 

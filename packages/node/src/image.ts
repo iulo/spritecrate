@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import type { ImageStats } from './profile.js';
 import { methods, ResizeStrategy } from '@jimp/plugin-resize';
 import { AtlasError, MAX_IMAGE_PIXELS } from '@spritecrate/core';
-import type { Sprite, TextureFormat } from '@spritecrate/core';
+import type { Sprite } from '@spritecrate/core';
 
 export const SCALE_METHODS = [
   'BILINEAR',
@@ -91,46 +91,42 @@ export async function decodeImage(
 }
 
 export type PngFilter = 'auto' | 'on' | 'off';
-export interface EncodingOptions {
-  pngCompressionLevel?: number;
-  pngFilter?: PngFilter;
-  profile?: boolean;
+export interface PngOptions {
+  compressionLevel?: number;
+  filter?: PngFilter;
 }
+export type RasterEncoding = ({ type: 'png' } & Required<PngOptions>) | { type: 'webp' | 'jpg' };
 
-export function encodingOptions(
-  request: EncodingOptions,
-  format: TextureFormat,
-): Required<EncodingOptions> {
+export function resolvePng(options: PngOptions): Required<PngOptions> {
   if (
-    format !== 'png' &&
-    (request.pngCompressionLevel !== undefined || request.pngFilter !== undefined)
+    !options ||
+    typeof options !== 'object' ||
+    Array.isArray(options) ||
+    Object.keys(options).some((key) => key !== 'compressionLevel' && key !== 'filter')
   )
-    throw new AtlasError('INVALID_OPTIONS', 'PNG options require PNG output');
-  const { pngCompressionLevel = 9, pngFilter = 'auto', profile = false } = request;
-  if (!Number.isInteger(pngCompressionLevel) || pngCompressionLevel < 0 || pngCompressionLevel > 9)
-    throw new AtlasError('INVALID_OPTIONS', 'pngCompressionLevel must be an integer in [0, 9]');
-  if (!['auto', 'on', 'off'].includes(pngFilter))
-    throw new AtlasError('INVALID_OPTIONS', 'pngFilter must be auto, on or off');
-  if (typeof profile !== 'boolean')
-    throw new AtlasError('INVALID_OPTIONS', 'profile must be boolean');
-  return { pngCompressionLevel, pngFilter, profile };
+    throw new AtlasError('INVALID_OPTIONS', 'Expected PNG compressionLevel and filter');
+  const { compressionLevel = 9, filter = 'auto' } = options;
+  if (!Number.isInteger(compressionLevel) || compressionLevel < 0 || compressionLevel > 9)
+    throw new AtlasError('INVALID_OPTIONS', 'PNG compressionLevel must be an integer in [0, 9]');
+  if (!['auto', 'on', 'off'].includes(filter))
+    throw new AtlasError('INVALID_OPTIONS', 'PNG filter must be auto, on or off');
+  return { compressionLevel, filter };
 }
 
 export async function encodeImage(
   pixels: Uint8Array,
   width: number,
   height: number,
-  format: TextureFormat,
-  options: Required<EncodingOptions>,
+  options: RasterEncoding,
   name: string,
   stats?: ImageStats[],
 ): Promise<Uint8Array> {
   const image = sharp(pixels, { raw: { width, height, channels: 4 } });
   let filter: 'on' | 'off' | undefined;
   let bytes: Buffer;
-  switch (format) {
+  switch (options.type) {
     case 'png': {
-      const { pngCompressionLevel: compressionLevel, pngFilter } = options;
+      const { compressionLevel, filter: pngFilter } = options;
       if (pngFilter === 'auto') {
         const [unfiltered, filtered] = await Promise.all([
           image.clone().png({ compressionLevel, adaptiveFiltering: false }).toBuffer(),
@@ -149,7 +145,6 @@ export async function encodeImage(
     case 'webp':
       bytes = await image.webp({ lossless: true }).toBuffer();
       break;
-    case 'jpeg':
     case 'jpg':
       bytes = await image
         .flatten({ background: '#000000' })

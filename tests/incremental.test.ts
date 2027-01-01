@@ -30,8 +30,7 @@ it('skips recomputation and writes on a verified hit, even with a new profiling 
   await utimes(manifest(), 10, 10);
   const next = await build({
     profile: true,
-    pngFilter: 'auto',
-    pngCompressionLevel: 9,
+    outputs: [{ type: 'png', filter: 'auto', compressionLevel: 9 }],
     atlas: { packMode: 'best' },
   });
   expect(next.report.cache).toBe('hit');
@@ -66,8 +65,8 @@ it('invalidates on content, relative IDs, configuration, additions and deletions
     { atlas: { padding: 5 } },
     { scale: 2 },
     { format: 'phaser4' as const },
-    { pngFilter: 'on' as const },
-    { pngCompressionLevel: 3 },
+    { outputs: [{ type: 'png', filter: 'on' }] as const },
+    { outputs: [{ type: 'png', compressionLevel: 3 }] as const },
   ]) {
     expect((await build(request)).report.cache).toBe('miss');
     expect((await build(request)).report.cache).toBe('hit');

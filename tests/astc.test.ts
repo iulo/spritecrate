@@ -12,7 +12,7 @@ import {
   pack,
   packToDirectory,
   packBatch,
-  type AstcPackOptions,
+  type TextureOutput,
 } from '@spritecrate/node';
 import { png, sprite } from './helpers.js';
 
@@ -41,14 +41,14 @@ it('keeps default builds independent of astcenc and rejects missing encoders exp
   const plain = await pack({ inputs });
   expect(plain.files.map((f) => f.name)).toEqual(['atlas.png', 'atlas.json']);
   expect(plain.report.astc).toBeUndefined();
-  await expect(pack({ inputs, astc: true })).rejects.toMatchObject({
+  await expect(pack({ inputs, outputs: ['png', 'astc'] })).rejects.toMatchObject({
     code: 'ASTC_FAILED',
     message: expect.stringContaining('ASTCENC'),
   });
 });
 it.each([
   null,
-  'astc',
+  'invalid',
   [],
   { only: 1 },
   { flipY: 1 },
@@ -60,7 +60,16 @@ it.each([
   { minimumPsnr: NaN },
   { encoder: 'untrusted' },
 ])('rejects invalid settings before file IO %j', async (value) => {
-  await expect(pack({ inputs: [], astc: value as AstcPackOptions })).rejects.toMatchObject({
+  await expect(
+    pack({
+      inputs: [],
+      outputs: [
+        (value && typeof value === 'object' && !Array.isArray(value)
+          ? { type: 'astc', ...value }
+          : value) as TextureOutput,
+      ],
+    }),
+  ).rejects.toMatchObject({
     code: 'INVALID_OPTIONS',
   });
 });
@@ -71,24 +80,29 @@ it('rejects incompatible output combinations', async () => {
     { pngCompressionLevel: 0 },
     { format: 'css' as const },
   ]) {
-    await expect(pack({ inputs: [], astc: { only: true }, ...request })).rejects.toMatchObject({
+    await expect(pack({ inputs: [], outputs: ['astc'], ...request })).rejects.toMatchObject({
       code: 'INVALID_OPTIONS',
     });
   }
 });
 it('synchronizes schema enums and rejects an executable in project JSON', async () => {
   const schema = JSON.parse(await readFile('packages/cli/config.schema.json', 'utf8'));
-  const options = schema.properties.astc.oneOf[1].properties;
+  const options = schema.properties.outputs.items.oneOf.find(
+    (o: { properties?: { type: { const?: string } } }) => o.properties?.type.const === 'astc',
+  ).properties;
   expect(options.blockSize.enum).toEqual(ASTC_BLOCKS);
   expect(options.quality.enum).toEqual(ASTC_QUALITIES);
   const cwd = await directory();
-  await writeFile(path.join(cwd, 'bad.json'), JSON.stringify({ astc: { encoder: 'arbitrary' } }));
+  await writeFile(
+    path.join(cwd, 'bad.json'),
+    JSON.stringify({ outputs: [{ type: 'astc', encoder: 'arbitrary' }] }),
+  );
   for (const args of [
     ['pack', '--config', 'bad.json'],
-    ['split', 'a.png', '--astc'],
+    ['split', 'a.png', '--outputs', 'astc'],
     ['pack', '--astc-only', '--astc'],
-    ['pack', '--astc-min-psnr', ' '],
-    ['pack', '--astc-block', '9x9'],
+    ['pack', '--outputs', 'astc', '--astc-min-psnr', ' '],
+    ['pack', '--outputs', 'astc', '--astc-block', '9x9'],
   ]) {
     await expect(run(process.execPath, [cli, ...args, '--json'], { cwd })).rejects.toMatchObject({
       code: 2,
@@ -126,8 +140,8 @@ describe.skipIf(!process.env.ASTCENC)('Arm astcenc end-to-end', () => {
     const settings = { blockSize: '5x5', premultiply: true, flipY: true, quality: 'fast' } as const;
     const [plain, both, only] = await packBatch([
       { inputs },
-      { inputs, astc: settings },
-      { inputs, astc: { ...settings, only: true }, profile: true },
+      { inputs, outputs: ['png', { type: 'astc', nameSuffix: '.png.astc', ...settings }] },
+      { inputs, outputs: [{ type: 'astc', ...settings }], profile: true },
     ]);
     expect(both!.files.map((f) => f.name)).toEqual([
       'atlas.png',
@@ -150,7 +164,7 @@ describe.skipIf(!process.env.ASTCENC)('Arm astcenc end-to-end', () => {
     const inputs = [await fixture(), { id: 'other.png', data: await png(sprite('other', 19, 13)) }];
     const request = {
       inputs,
-      astc: { only: true, quality: 'fastest' as const },
+      outputs: [{ type: 'astc', quality: 'fastest' }] as const,
       atlas: { name: 'hero.v2', maxWidth: 19, maxHeight: 13, trim: false, extrude: 0 },
     };
     for (const format of ['phaser4', 'pixijs'] as const) {
@@ -171,29 +185,31 @@ describe.skipIf(!process.env.ASTCENC)('Arm astcenc end-to-end', () => {
   it('refreshes texture families atomically and protects the previous build on PSNR failure', async () => {
     const directoryPath = await directory();
     const inputs = [await fixture()];
-    const build = (astc: boolean | AstcPackOptions) =>
-      packToDirectory({ inputs, astc }, { directory: directoryPath, incremental: true });
-    const first = await build(true);
-    const second = await build({});
+    const build = (outputs: TextureOutput[]) =>
+      packToDirectory({ inputs, outputs }, { directory: directoryPath, incremental: true });
+    const first = await build(['png', 'astc']);
+    const second = await build([{ type: 'png' }, { type: 'astc' }]);
     expect(second.report.cache).toBe('hit');
     expect(second.report.astc).toEqual(first.report.astc);
-    expect((await build({ flipY: true })).report.cache).toBe('miss');
-    const only = await build({ only: true });
+    expect((await build(['png', { type: 'astc', flipY: true }])).report.cache).toBe('miss');
+    const only = await build(['astc']);
     expect(only.report.cache).toBe('miss');
     expect((await readdir(directoryPath)).sort()).toEqual([
       '.spritecrate-manifest.json',
       'atlas.json',
       'atlas.ktx',
     ]);
-    await expect(build({ minimumPsnr: 100 })).rejects.toMatchObject({ code: 'ASTC_FAILED' });
-    expect((await build({ only: true })).report.cache).toBe('hit');
+    await expect(build(['png', { type: 'astc', minimumPsnr: 100 }])).rejects.toMatchObject({
+      code: 'ASTC_FAILED',
+    });
+    expect((await build(['astc'])).report.cache).toBe('hit');
     await rm(path.join(directoryPath, 'atlas.ktx'));
-    expect((await build({ only: true })).report.cache).toBe('miss');
-    await build(false);
+    expect((await build(['astc'])).report.cache).toBe('miss');
+    await build(['png']);
     expect(await readdir(directoryPath)).not.toContain('atlas.ktx');
-    await build(true);
-    await writeFile(path.join(directoryPath, 'atlas.png.astc.ktx'), 'edited');
-    await expect(build(true)).rejects.toMatchObject({ code: 'OUTPUT_IO' });
+    await build(['png', 'astc']);
+    await writeFile(path.join(directoryPath, 'atlas.ktx'), 'edited');
+    await expect(build(['png', 'astc'])).rejects.toMatchObject({ code: 'OUTPUT_IO' });
   });
   it('supports CLI configuration and ASTC-only overrides', async () => {
     const cwd = await directory();
@@ -202,7 +218,7 @@ describe.skipIf(!process.env.ASTCENC)('Arm astcenc end-to-end', () => {
       path.join(cwd, 'config.json'),
       JSON.stringify({
         inputs: ['image.png'],
-        astc: { quality: 'fast', blockSize: '6x6' },
+        outputs: [{ type: 'astc', quality: 'fast', blockSize: '6x6' }],
         incremental: true,
       }),
     );
@@ -213,7 +229,6 @@ describe.skipIf(!process.env.ASTCENC)('Arm astcenc end-to-end', () => {
         'pack',
         '--config',
         'config.json',
-        '--astc-only',
         '--astc-block',
         '5x5',
         '--astc-flip-y',

@@ -1,5 +1,5 @@
 import { AtlasError } from './model.js';
-import type { Frame, OutputFile } from './model.js';
+import type { AtlasPage, Frame, OutputFile } from './model.js';
 
 export function frameData(frame: Frame): Omit<Frame, 'id'> {
   const { id: _id, ...data } = frame;
@@ -9,8 +9,8 @@ export function frameData(frame: Frame): Omit<Frame, 'id'> {
   };
 }
 
-export function replaceExtension(name: string, extension: string): string {
-  return `${name.replace(/\.[^.]+$/, '')}.${extension}`;
+export function descriptorFile(page: AtlasPage, extension: string): string {
+  return (page.baseName ?? page.image.replace(/\.[^.]+$/, '')) + '.' + extension;
 }
 
 export function textFile(name: string, text: string): OutputFile {
