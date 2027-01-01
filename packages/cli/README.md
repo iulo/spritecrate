@@ -28,11 +28,11 @@ Use one output directory per atlas. A verified hit skips rebuilding. Use `--forc
 Install [Arm astcenc](https://github.com/ARM-software/astc-encoder/releases) on PATH or set `ASTCENC` to its executable. Ordinary builds require no extra tool.
 
 ```sh
-spritecrate pack 'assets/*.png' --name ui --astc --astc-block 6x6
-spritecrate pack 'assets/*.png' --name ui --astc-only --astc-block 6x6
+spritecrate pack 'assets/*.png' --name ui --outputs png,astc --astc-block 6x6
+spritecrate pack 'assets/*.png' --name ui --outputs astc --astc-block 6x6
 ```
 
-Pass `astc: true` to add a KTX 1 sidecar to each PNG, or `astc: { only: true, blockSize: '6x6' }` for KTX and JSON without a fallback image. The latter requires a compatible loader. See [the ASTC guide](https://github.com/iulo/spritecrate/blob/main/docs/astc.md) and [SDK example](https://github.com/iulo/spritecrate/blob/main/examples/node-astc.mjs).
+Use `outputs: ['png', 'astc']` to emit both `ui.png` and `ui.ktx`. The first output is the texture referenced by metadata. Swap the order to reference KTX instead. Use `outputs: [{ type: 'astc', blockSize: '6x6' }]` for KTX alone. Select a compatible loader for compressed textures. See [the ASTC guide](https://github.com/iulo/spritecrate/blob/main/docs/astc.md) and [SDK example](https://github.com/iulo/spritecrate/blob/main/examples/node-astc.mjs).
 
 ## Documentation
 

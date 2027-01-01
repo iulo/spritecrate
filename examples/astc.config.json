@@ -2,15 +2,18 @@
   "inputs": ["assets/**/*.png"],
   "outDir": "output/ui",
   "format": "json-hash",
-  "atlas": { "name": "ui", "blockAlignment": { "width": 6, "height": 6 } },
-  "astc": {
-    "only": false,
-    "blockSize": "6x6",
-    "quality": "thorough",
-    "colorSpace": "linear",
-    "premultiply": true,
-    "flipY": true,
-    "minimumPsnr": 32
-  },
+  "atlas": { "name": "ui" },
+  "outputs": [
+    "png",
+    {
+      "type": "astc",
+      "nameSuffix": ".png.astc",
+      "blockSize": "6x6",
+      "quality": "thorough",
+      "premultiply": true,
+      "flipY": true,
+      "minimumPsnr": 32
+    }
+  ],
   "incremental": true
 }

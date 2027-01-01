@@ -71,7 +71,7 @@ npx @spritecrate/cli split dist/atlas/characters.json --out-dir dist/sprites
 npx @spritecrate/cli split sheet.png --width 32 --height 32 --out-dir dist/tiles
 ```
 
-Use `--keep-trim` to extract cropped frames. Pack options include `--scale`, `--scale-method`, `--texture-format`, and `--remove-file-extension`. See the [configuration reference](docs/configuration.md) for format names and options.
+Use `--keep-trim` to extract cropped frames. Pack options include `--scale`, `--scale-method`, `--outputs`, and `--remove-file-extension`. See the [configuration reference](docs/configuration.md) for format names and options.
 
 You can also use a JSON configuration file:
 
@@ -104,6 +104,21 @@ npx @spritecrate/cli pack --config spritecrate.config.json --json
 ```
 
 Paths in a configuration file are relative to that file. Paths passed on the command line are relative to the current working directory. See the [configuration reference](docs/configuration.md) for all options.
+
+### Texture outputs
+
+`format` selects the metadata exporter. `atlas` controls the layout. `outputs` lists the textures to encode from that layout, in order. Omit it for PNG. Use a string for defaults or an object for per-texture settings.
+
+```ts
+const outputs = [
+  { type: 'png', compressionLevel: 7 },
+  { type: 'astc', blockSize: '4x4', nameSuffix: '-hd' },
+  { type: 'astc', blockSize: '6x6', nameSuffix: '-mobile' },
+  'webp',
+] as const;
+```
+
+The first texture is referenced by the descriptor. `report.outputs` lists all variants per page. Give variants unique filenames with `nameSuffix`. See [the complete example](examples/outputs.mjs). The CLI option `--outputs` replaces the configured list, then encoder flags apply to matching items.
 
 ### Node.js SDK
 
@@ -139,7 +154,11 @@ PNG defaults to lossless level 9. `auto` compares adaptive filtering on and off 
 import { packBatch, packToDirectory } from '@spritecrate/node';
 
 const result = await packToDirectory(
-  { inputs: ['ui/*.png'], pngCompressionLevel: 7, pngFilter: 'auto', profile: true },
+  {
+    inputs: ['ui/*.png'],
+    outputs: [{ type: 'png', compressionLevel: 7, filter: 'auto' }],
+    profile: true,
+  },
   { directory: 'dist/ui', incremental: true },
 );
 console.log(result.report.cache, result.report.profile);
@@ -160,11 +179,11 @@ Incremental packing checks input IDs, contents, resolved settings, tool and code
 Install [Arm astcenc](https://github.com/ARM-software/astc-encoder/releases) on PATH or set `ASTCENC` to its executable. Ordinary builds require no extra tool.
 
 ```sh
-spritecrate pack 'assets/*.png' --name ui --astc --astc-block 6x6
-spritecrate pack 'assets/*.png' --name ui --astc-only --astc-block 6x6
+spritecrate pack 'assets/*.png' --name ui --outputs png,astc --astc-block 6x6
+spritecrate pack 'assets/*.png' --name ui --outputs astc --astc-block 6x6
 ```
 
-Pass `astc: true` to add a KTX 1 sidecar to each PNG, or `astc: { only: true, blockSize: '6x6' }` for KTX and JSON without a fallback image. The latter requires a compatible loader. See [the ASTC guide](docs/astc.md) and [SDK example](examples/node-astc.mjs).
+Use `outputs: ['png', 'astc']` to emit both `ui.png` and `ui.ktx`. The first output is the texture referenced by metadata. Swap the order to reference KTX instead. Use `outputs: [{ type: 'astc', blockSize: '6x6' }]` for KTX alone. Select a compatible loader for compressed textures. See [the ASTC guide](docs/astc.md) and [SDK example](examples/node-astc.mjs).
 
 ### Phaser 4
 

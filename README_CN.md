@@ -70,7 +70,7 @@ npx @spritecrate/cli split dist/atlas/characters.json --out-dir dist/sprites
 npx @spritecrate/cli split sheet.png --width 32 --height 32 --out-dir dist/tiles
 ```
 
-`--keep-trim` 按裁边后的尺寸输出。打包支持 `--scale`、`--scale-method`、`--texture-format` 和 `--remove-file-extension`。除 Phaser 4/3、PixiJS 和 Cocos 外，还可导出 Godot、Spine、Unity、Unreal Paper2D、Starling、UIKit、Egret、XML 和 CSS。完整选项见[配置文档](docs/configuration.md)。
+`--keep-trim` 按裁边后的尺寸输出。打包支持 `--scale`、`--scale-method`、`--outputs` 和 `--remove-file-extension`。除 Phaser 4/3、PixiJS 和 Cocos 外，还可导出 Godot、Spine、Unity、Unreal Paper2D、Starling、UIKit、Egret、XML 和 CSS。完整选项见[配置文档](docs/configuration.md)。
 
 也可以使用 JSON 配置文件：
 
@@ -103,6 +103,21 @@ npx @spritecrate/cli pack --config spritecrate.config.json --json
 ```
 
 配置文件中的路径相对于配置文件所在目录；命令行中传入的路径相对于当前工作目录。更多选项见[配置文档](docs/configuration.md)。
+
+### 纹理输出
+
+`format` 选择描述文件格式，`atlas` 控制排布，`outputs` 按顺序列出同一份排布需要生成的纹理。省略时只生成 PNG。默认参数可直接写格式名，单独调参时写对象。
+
+```ts
+const outputs = [
+  { type: 'png', compressionLevel: 7 },
+  { type: 'astc', blockSize: '4x4', nameSuffix: '-hd' },
+  { type: 'astc', blockSize: '6x6', nameSuffix: '-mobile' },
+  'webp',
+] as const;
+```
+
+描述文件引用首项。`report.outputs` 提供逐页的文件名和编码选项。相同格式可以用 `nameSuffix` 区分，见[完整示例](examples/outputs.mjs)。命令行 `--outputs` 替换整个列表，编码参数作用于最终列表中对应格式的所有项。
 
 ### Node.js SDK
 
@@ -138,7 +153,11 @@ PNG 默认使用无损等级 9。打包、拆图都支持 0–9 级压缩。滤�
 import { packBatch, packToDirectory } from '@spritecrate/node';
 
 const result = await packToDirectory(
-  { inputs: ['ui/*.png'], pngCompressionLevel: 7, pngFilter: 'auto', profile: true },
+  {
+    inputs: ['ui/*.png'],
+    outputs: [{ type: 'png', compressionLevel: 7, filter: 'auto' }],
+    profile: true,
+  },
   { directory: 'dist/ui', incremental: true },
 );
 console.log(result.report.cache, result.report.profile);
@@ -157,11 +176,11 @@ const batches = await packBatch([{ inputs: ['icons/*.png'] }, { inputs: ['effect
 把 [Arm astcenc](https://github.com/ARM-software/astc-encoder/releases) 加入 PATH 或用环境变量 `ASTCENC` 指定可执行文件。普通打包无需安装它。
 
 ```sh
-spritecrate pack 'assets/*.png' --name ui --astc --astc-block 6x6
-spritecrate pack 'assets/*.png' --name ui --astc-only --astc-block 6x6
+spritecrate pack 'assets/*.png' --name ui --outputs png,astc --astc-block 6x6
+spritecrate pack 'assets/*.png' --name ui --outputs astc --astc-block 6x6
 ```
 
-SDK 请求顶层设置 `astc: true`，每页额外生成一份 KTX 1 纹理。设置 `astc: { only: true, blockSize: '6x6' }` 仅输出 KTX 和描述文件，需要加载器支持 ASTC。详见[配置说明](docs/configuration.md)和[接入示例](examples/node-astc.mjs)。
+`outputs: ['png', 'astc']` 同时输出 `ui.png` 和 `ui.ktx`，描述文件引用首项 PNG。调换顺序后引用 KTX。设置 `outputs: [{ type: 'astc', blockSize: '6x6' }]` 只输出 KTX 和描述文件。加载 KTX 需要引擎支持。详见[配置说明](docs/configuration.md)和[接入示例](examples/node-astc.mjs)。
 
 ### Phaser 4
 

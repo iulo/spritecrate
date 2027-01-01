@@ -10,12 +10,12 @@ executable.
 
 ```sh
 spritecrate pack 'assets/*.png' --name ui --out-dir dist/ui
-spritecrate pack 'assets/*.png' --name ui --out-dir dist/ui --astc
-spritecrate pack 'assets/*.png' --name ui --out-dir dist/ui --astc-only --astc-block 6x6
+spritecrate pack 'assets/*.png' --name ui --out-dir dist/ui --outputs png,astc
+spritecrate pack 'assets/*.png' --name ui --out-dir dist/ui --outputs astc --astc-block 6x6
 ```
 
 - The default writes `ui.png` and `ui.json`.
-- Dual output adds `ui.png.astc.ktx`. Metadata keeps its original PNG reference.
+- Dual output adds `ui.ktx`. Metadata keeps its original PNG reference.
   Select the KTX sidecar when the device supports the corresponding block size.
 - ASTC only writes `ui.ktx` and `ui.json`. The descriptor references the KTX.
   The fallback PNG encoding step is skipped. Use a KTX-aware loader. The
@@ -23,8 +23,9 @@ spritecrate pack 'assets/*.png' --name ui --out-dir dist/ui --astc-only --astc-b
 
 These examples reuse one managed directory. Switching modes removes obsolete,
 unedited outputs. Use different directories to keep variants simultaneously.
-PNG controls are invalid with ASTC only. Select the default PNG atlas settings
-for both ASTC modes. JPEG and WebP settings cannot be combined with ASTC.
+The first texture in the list is referenced by the descriptor. Use
+`--outputs astc,png` to reference KTX while also producing a PNG. One layout
+can produce PNG, JPEG, WebP and multiple ASTC variants.
 
 ## SDK
 
@@ -35,7 +36,7 @@ const result = await packToDirectory(
   {
     inputs: ['assets/*.png'],
     atlas: { name: 'ui' },
-    astc: { only: true, blockSize: '6x6', quality: 'thorough' },
+    outputs: [{ type: 'astc', blockSize: '6x6', quality: 'thorough' }],
   },
   { directory: 'dist/ui', incremental: true },
 );
@@ -43,15 +44,25 @@ console.log(result.report.astc);
 ```
 
 `pack`, `packToDirectory` and individual requests to `packBatch` take the
-same top-level `astc` setting as JSON config. Omit it or use `false` for
-regular output. Use `true` for dual output with defaults, or provide an object.
-CLI flags override individual fields. Supplying any ASTC flag enables encoding.
-`--astc` and `--astc-only` select mutually exclusive modes. Only atlas packing
-accepts these flags.
+same ordered `outputs` list as JSON config. Strings use default options.
+An object configures one variant. Use `nameSuffix` before the extension,
+after any page number. The descriptor filename stays tied to the logical page.
+
+```js
+const outputs = [
+  'png',
+  { type: 'astc', blockSize: '4x4', nameSuffix: '-hd' },
+  { type: 'astc', blockSize: '6x6', nameSuffix: '-mobile' },
+];
+```
+
+For `ui.png.astc.ktx` use `nameSuffix: '.png.astc'`. The CLI flag `--outputs`
+replaces the whole list. Encoder flags apply to all matching variants in
+the final list. Specifying flags for an absent type is an error. Use JSON
+for multiple variants of the same type. See [the mapping example](../examples/outputs.mjs).
 
 | Field       | CLI                | Default  | Meaning                                                   |
 | ----------- | ------------------ | -------- | --------------------------------------------------------- |
-| only        | --astc-only        | false    | No fallback image                                         |
 | blockSize   | --astc-block       | 4x4      | Any of the 14 standard 2D sizes in ASTC_BLOCKS            |
 | quality     | --astc-quality     | thorough | fastest, fast, medium, thorough, verythorough, exhaustive |
 | colorSpace  | --astc-color-space | linear   | linear or srgb LDR sampling profile                       |
@@ -64,9 +75,9 @@ option if you also want to score page candidates by block count. Texture
 orientation, alpha convention and sampling profile must agree with your shader
 and loader. The sRGB profile selects the encoder mode and internal format,
 without applying an extra color conversion. Transforms affect only KTX.
-Each page has one mip level in a KTX 1 container. ASTC only supports JSON
+Each page has one mip level in a KTX 1 container. When ASTC comes first, choose JSON
 hash/array, Phaser 3/4, Phaser hash/array, PixiJS and custom metadata exporters.
-The descriptor format string is e.g. `ASTC_6x6` or `ASTC_6x6_SRGB`.
+The primary KTX descriptor format string is e.g. `ASTC_6x6` or `ASTC_6x6_SRGB`.
 These descriptors do not install or enable a compressed-texture loader.
 
 ## Post-processing and reproducibility
@@ -89,8 +100,8 @@ The standalone encoder accepts an encoded PNG, JPEG or WebP. It returns the
 KTX and report in memory. Write the finished files together. Use `report.astc`
 on pack results, or `--json` in the CLI. The CLI and `packToDirectory` also store
 the per-page report on each KTX entry in `.spritecrate-manifest.json`.
-`sourceSha256` hashes the encoded source bytes for dual or standalone output,
-or the packed straight-alpha RGBA bytes before transforms for KTX only.
+`sourceSha256` hashes the first PNG in the list or the standalone encoded source,
+or the packed straight-alpha RGBA bytes before transforms when PNG is absent.
 `sourceKind` distinguishes these cases. The report includes KTX SHA-256,
 dimensions, effective settings, encoder version and quality metrics.
 
@@ -99,5 +110,13 @@ decodes it into a private temporary PNG for comparison with the source over
 black and white. Near-transparent padding (both alphas at most 4/255) is
 ignored. An exact match reports 100 dB. Temporary files are cleaned up.
 A quality failure aborts the build before output replacement. Incremental hits
-still probe the encoder version. They reuse verified files and saved metrics.
+still verify the encoder version and binary hash. They reuse verified files and saved metrics.
 A different encoder build or any changed ASTC setting invalidates the cache.
+
+## Runtime selection
+
+The standard descriptor references one primary file. `report.outputs` and
+custom exporters' `page.textures` include the filename and resolved settings
+of every variant. If you switch files at runtime, pass that mapping along.
+Honor the selected texture's flip, alpha convention and sampling color space.
+The frame coordinates are shared and do not compensate for those transforms.

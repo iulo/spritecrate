@@ -10,7 +10,7 @@ export async function buildUI(cwd) {
       cwd,
       inputs: [name + '/*.png'],
       atlas: { name },
-      pngCompressionLevel: 7,
+      outputs: [{ type: 'png', compressionLevel: 7 }],
       profile: true,
     })),
     { concurrency: 2 },

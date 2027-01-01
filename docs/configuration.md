@@ -16,6 +16,7 @@ JSON 配置示例：
   "inputs": ["assets/**/*.png"],
   "outDir": "dist/atlas",
   "format": "phaser4",
+  "outputs": ["webp"],
   "atlas": {
     "name": "game",
     "maxWidth": 2048,
@@ -24,7 +25,6 @@ JSON 配置示例：
     "rotate": false,
     "extrude": 1,
     "padding": 2,
-    "textureFormat": "webp",
     "removeFileExtension": true
   }
 }
@@ -38,27 +38,40 @@ JSON 配置示例：
 
 ## 编码与构建选项
 
-JSON 配置把以下选项写在顶层。SDK 使用 `pack(request)` 和 `split(request)` 处理内存产物，使用 `packToDirectory(request, output)` 写入受管目录。PNG 编码和分析选项放在 request，目录和增量选项放在 output。
+同一批素材只排布一次。顶层 `format` 选择描述文件，`atlas` 控制排布，`outputs` 决定实际编码的纹理。省略 `outputs` 时默认 `["png"]`。列表不能为空。字符串使用默认参数，对象通过 `type` 选择格式。
 
-| JSON 字段           | CLI 参数      | 默认值 | 行为                                                    |
-| ------------------- | ------------- | ------ | ------------------------------------------------------- |
-| pngCompressionLevel | --png-level   | 9      | 0–9 的整数，打包和拆图均适用                            |
-| pngFilter           | --png-filter  | auto   | auto 对比两路结果，大小相同时关闭滤波。on、off 固定单路 |
-| profile             | --profile     | false  | 在报告中增加阶段耗时和每张图的字节数                    |
-| incremental         | --incremental | false  | 校验输入与输出，跳过未变化的打包任务                    |
-| force               | --force       | false  | 强制重建并生成新的缓存记录                              |
+| outputs                | 纹理文件                | 描述文件引用 |
+| ---------------------- | ----------------------- | ------------ |
+| `["png"]`              | ui.png                  | ui.png       |
+| `["png","astc"]`       | ui.png、ui.ktx          | ui.png       |
+| `["astc","png"]`       | ui.ktx、ui.png          | ui.ktx       |
+| `["astc"]`             | ui.ktx                  | ui.ktx       |
+| `["webp","jpg","png"]` | ui.webp、ui.jpg、ui.png | ui.webp      |
 
-显式设置 PNG 参数时，输出格式必须为 PNG。滤波和压缩等级不改变布局或 RGBA。以下组合可直接写入 JSON 配置，CLI 拆图通过参数单独设置编码选项。
+**首项是主纹理。** 调换顺序会改变引用和缓存键。描述文件名仍按逻辑页生成，不跟随纹理后缀。多页时每项都输出所有页，文件先按列表顺序，再按页号排列，最后是描述文件。所有纹理共用同一份 RGBA，JPEG 的黑底合成不会污染其他格式。
 
-| 用途         | atlas.packMode | pngCompressionLevel | pngFilter | incremental |
-| ------------ | -------------- | ------------------- | --------- | ----------- |
-| 兼容默认输出 | best           | 9                   | auto      | false       |
-| 快速预览     | fast           | 3                   | off       | true        |
-| 日常开发     | best           | 7                   | auto      | true        |
-| 优先解码速度 | best           | 9                   | off       | true        |
-| 优先体积     | deep           | 9                   | auto      | true        |
+```json
+{
+  "inputs": ["assets/**/*.png"],
+  "atlas": { "name": "ui" },
+  "format": "json-hash",
+  "outputs": [
+    { "type": "png", "compressionLevel": 7, "filter": "auto" },
+    { "type": "astc", "blockSize": "4x4", "nameSuffix": "-hd" },
+    { "type": "astc", "blockSize": "6x6", "nameSuffix": "-mobile" },
+    "webp"
+  ],
+  "incremental": true
+}
+```
 
-这些是可选组合。运行环境不会自动切换配置。不同素材的压缩率和解码速度可能不同。
+`nameSuffix` 放在页号与扩展名之间，例如 `ui-0-hd.ktx`。`atlas.suffix` 只控制页号分隔符。文件名冲突按大小写不敏感处理。`jpeg` 与 `jpg` 共用同一编码器和扩展名。PNG 对象接受 `compressionLevel`（0–9，默认 9）和 `filter`（auto、on、off，默认 auto）。拆图只生成 PNG，SDK 用 `split({image,grid,png:{compressionLevel:7}})` 设置编码参数。
+
+CLI 用 `--outputs png,astc` 替换整个配置列表。随后 `--png-level`、`--png-filter`、`--astc-block` 等只覆盖最终列表中匹配类型的所有项，找不到匹配项会报错。多份同格式纹理请通过配置文件设置不同的 `nameSuffix`。旧的单格式和顶层编码开关已移除，所有打包编码选项集中在 `outputs`。
+
+`pack(request)` 和 `split(request)` 返回内存产物。`packToDirectory(request, output)` 在第二个参数中接受 `directory`、`incremental` 和 `force`。JSON 顶层的 `profile`、`incremental`、`force` 分别对应 `--profile`、`--incremental`、`--force`，默认均关闭。
+
+`report.outputs` 逐页记录 `baseName` 和 `textures`，每种纹理都有文件名和完整采样设置。自定义导出器通过 `page.textures` 取得相同映射。需要运行时切换格式时，将这份映射一并交给加载器，按纹理处理方向、预乘和色彩空间，见[输出示例](../examples/outputs.mjs)。
 
 ### 缓存和报告
 
@@ -74,25 +87,16 @@ JSON 配置把以下选项写在顶层。SDK 使用 `pack(request)` 和 `split(r
 
 ## ASTC 纹理
 
-`pack`、`packToDirectory`、`packBatch` 的单项请求和 CLI JSON 配置共用顶层 `astc`。环境变量 `ASTCENC` 或 PATH 提供 Arm astcenc，实测 5.7.1。工具不会自动下载或执行配置文件指定的程序。未开启时不检查编码器。
+在 `outputs` 中选择 `"astc"` 或 `{ "type": "astc", "blockSize": "6x6" }`。使用 `ASTCENC` 或 PATH 提供 Arm astcenc，实测 5.7.1。普通图集无需安装。只选 ASTC 时不执行兜底 PNG 编码。主纹理为 ASTC 时，内置描述格式限于通用 JSON、Phaser 和 PixiJS，也可自定义导出。加载器须支持相应的 KTX 和压缩块。
 
-| SDK / JSON       | CLI          | 以 ui 图集为例                                       |
-| ---------------- | ------------ | ---------------------------------------------------- |
-| 省略或 false     | 无 ASTC 参数 | ui.png、ui.json                                      |
-| true 或配置对象  | --astc       | ui.png、ui.png.astc.ktx、ui.json，描述文件仍指向 PNG |
-| { "only": true } | --astc-only  | ui.ktx、ui.json，描述文件直接指向 KTX                |
+ASTC 对象还接受 `quality`、`colorSpace`、`flipY`、`premultiply` 和 `minimumPsnr`。排布评分仍由 `atlas.blockAlignment` 控制。需要输出 `ui.png.astc.ktx` 时，将 ASTC 项的 `nameSuffix` 设为 `.png.astc`，见[游戏配置示例](../examples/astc.config.json)。
 
-对象还接受 `blockSize`（默认 4x4）、`quality`（thorough）、`colorSpace`（linear 或 srgb）、`flipY`、`premultiply`（均默认 false）和 `minimumPsnr`（默认 0，单位 dB）。参数只影响纹理编码，排布评分仍由 `atlas.blockAlignment` 控制。CLI 参数和全部默认值见 [ASTC 说明](astc.md)。
-
-双份输出允许加载器按设备能力选择对应纹理。仅 KTX 时不执行兜底 PNG 编码，支持通用 JSON、Phaser、PixiJS 和自定义描述文件导出器，加载端必须自行支持 KTX 和目标压缩块。不支持同时指定 PNG 控制选项。两种模式均不与 JPEG/WebP 目标格式混用。
-
-每页写入前检查 KTX 头、尺寸、块数据并回读画质。目录写入会把记录放在受管清单对应 KTX 条目的 `astc` 字段，SDK 也可读取 `report.astc`。双份输出的源哈希取自 PNG 文件，仅 KTX 时取自变换前的图集 RGBA。需要额外裁切、减色时，可将最终图交给 `encodeAstc`，将报告写入项目自己的来源记录。见 [JSON 配置示例](../examples/astc.config.json)。
+每页写入前检查 KTX 头、尺寸、块数据并回读画质。目录写入会把记录放在受管清单对应 KTX 条目的 `astc` 字段。SDK 也可读取 `report.astc`。有 PNG 时源哈希取自列表中首个 PNG，否则取自变换前的图集 RGBA。需要额外裁切、减色时，可将最终图交给 `encodeAstc`，将报告写入项目自己的来源记录。详见 [ASTC 说明](astc.md)。
 
 ## Atlas 选项
 
 | 字段                | 默认值                        | 语义                                              |
 | ------------------- | ----------------------------- | ------------------------------------------------- |
-| textureFormat       | png                           | `png`、`jpg`（也接受 `jpeg`）、`webp`             |
 | removeFileExtension | false                         | 移除精灵名称的最后一个扩展名                      |
 | prependFolderName   | true                          | 保留相对目录前缀                                  |
 | suffix              | -                             | 多页文件名中，主体与编号之间的分隔符              |
@@ -155,7 +159,7 @@ SDK format 还可传入 `(pages, name) => OutputFile[]` 自定义描述文件导
 
 Node SDK 在 pack 请求顶层接受 `scale`（默认 1）和 `scaleMethod`（默认 `BILINEAR`）。也可在 JSON 配置顶层设置，或用 `--scale` 和 `--scale-method` 覆盖。采样方式包括 `BILINEAR`、`NEAREST_NEIGHBOR`、`BICUBIC`、`HERMITE`、`BEZIER`。逐张缩放，尺寸四舍五入且至少为 1 像素，然后裁边、去重和打包。原图任一边只有 1 像素时，三种三次插值回退到双线性。尺寸限制、间距和像素坐标以最终输出为准。
 
-纹理格式使用 `atlas.textureFormat` 或 `--texture-format`。PNG 为默认，WebP 使用无损编码，JPEG 以黑色合成透明区域。输入按内容识别静态 PNG、JPEG、WebP。改用其他格式前，请确认加载侧支持对应编码。
+纹理格式使用 `outputs` 或 `--outputs`。PNG 为默认，WebP 使用无损编码，JPEG 以黑色合成透明区域。输入按内容识别静态 PNG、JPEG、WebP。改用其他格式前，请确认加载侧支持对应编码。
 
 ## 拆图
 

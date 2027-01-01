@@ -25,7 +25,11 @@ Accepts file globs or named PNG, JPEG, or WebP bytes. Phaser 4 is the primary ta
 import { packBatch, packToDirectory } from '@spritecrate/node';
 
 const result = await packToDirectory(
-  { inputs: ['ui/*.png'], pngCompressionLevel: 7, pngFilter: 'auto', profile: true },
+  {
+    inputs: ['ui/*.png'],
+    outputs: [{ type: 'png', compressionLevel: 7, filter: 'auto' }],
+    profile: true,
+  },
   { directory: 'dist/ui', incremental: true },
 );
 const batches = await packBatch([{ inputs: ['icons/*.png'] }, { inputs: ['items/*.png'] }], {
@@ -40,11 +44,11 @@ const batches = await packBatch([{ inputs: ['icons/*.png'] }, { inputs: ['items/
 Install [Arm astcenc](https://github.com/ARM-software/astc-encoder/releases) on PATH or set `ASTCENC` to its executable. Ordinary builds require no extra tool.
 
 ```sh
-spritecrate pack 'assets/*.png' --name ui --astc --astc-block 6x6
-spritecrate pack 'assets/*.png' --name ui --astc-only --astc-block 6x6
+spritecrate pack 'assets/*.png' --name ui --outputs png,astc --astc-block 6x6
+spritecrate pack 'assets/*.png' --name ui --outputs astc --astc-block 6x6
 ```
 
-Pass `astc: true` to add a KTX 1 sidecar to each PNG, or `astc: { only: true, blockSize: '6x6' }` for KTX and JSON without a fallback image. The latter requires a compatible loader. See [the ASTC guide](https://github.com/iulo/spritecrate/blob/main/docs/astc.md) and [SDK example](https://github.com/iulo/spritecrate/blob/main/examples/node-astc.mjs).
+Use `outputs: ['png', 'astc']` to emit both `ui.png` and `ui.ktx`. The first output is the texture referenced by metadata. Swap the order to reference KTX instead. Use `outputs: [{ type: 'astc', blockSize: '6x6' }]` for KTX alone. Select a compatible loader for compressed textures. See [the ASTC guide](https://github.com/iulo/spritecrate/blob/main/docs/astc.md) and [SDK example](https://github.com/iulo/spritecrate/blob/main/examples/node-astc.mjs).
 
 ## Documentation
 
