@@ -70,7 +70,7 @@ function render(
   rotated: boolean,
   extrude: number,
 ): void {
-  // Both buffers are freshly allocated RGBA arrays. Copy packed pixels without
+  // Both RGBA buffers are four-byte aligned. Copy packed pixels without
   // interpreting their byte order or creating a subarray for every pixel.
   const source = new Uint32Array(
     item.pixels.buffer,

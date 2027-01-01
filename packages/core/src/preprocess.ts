@@ -123,8 +123,18 @@ function crop(sprite: Sprite, options: ResolvedOptions): Prepared {
   }
   const width = right - left + 1,
     height = bottom - top + 1;
-  const pixels = new Uint8Array(width * height * 4);
-  if (!empty) {
+  // pack() is synchronous and only reads these bytes. Borrow a whole,
+  // aligned, non-shared buffer until rendering into a separate output page.
+  const source = sprite.pixels;
+  const borrow =
+    !empty &&
+    width === sprite.width &&
+    height === sprite.height &&
+    source.byteOffset === 0 &&
+    source.byteLength === source.buffer.byteLength &&
+    source.buffer instanceof ArrayBuffer;
+  const pixels = borrow ? source : new Uint8Array(width * height * 4);
+  if (!empty && !borrow) {
     for (let y = 0; y < height; y++) {
       const start = ((top + y) * sprite.width + left) * 4;
       pixels.set(sprite.pixels.subarray(start, start + width * 4), y * width * 4);

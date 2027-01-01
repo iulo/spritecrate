@@ -55,7 +55,12 @@ export async function decodeImage(
       .raw()
       .toBuffer({ resolveWithObject: true });
     if (w === info.width && h === info.height)
-      return { id: source.id, width: w, height: h, pixels: new Uint8Array(data) };
+      return {
+        id: source.id,
+        width: w,
+        height: h,
+        pixels: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+      };
 
     // Jimp's cubic methods require at least two source samples on each axis.
     const mode =
@@ -69,7 +74,12 @@ export async function decodeImage(
       h,
       mode,
     });
-    return { id: source.id, width: w, height: h, pixels: new Uint8Array(bitmap.data) };
+    return {
+      id: source.id,
+      width: w,
+      height: h,
+      pixels: new Uint8Array(bitmap.data.buffer, bitmap.data.byteOffset, bitmap.data.byteLength),
+    };
   } catch (error) {
     if (error instanceof AtlasError) throw error;
     throw new AtlasError('DECODE_FAILED', `Cannot decode or resize image: ${source.id}`, {

@@ -249,3 +249,23 @@ describe('validation and export', () => {
     },
   );
 });
+
+describe('RGBA ownership', () => {
+  it.each([true, false])('keeps inputs and returned pages independent (trim=%s)', (trim) => {
+    const input = sprite('original', 4, 3);
+    const snapshot = input.pixels.slice();
+    const page = pack({ sprites: [input], options: { trim, extrude: 0 } }).pages[0]!;
+    expect(input.pixels).toEqual(snapshot);
+    input.pixels.fill(0);
+    expect(page.pixels).toEqual(snapshot);
+    page.pixels.fill(123);
+    expect(input.pixels.every((value) => value === 0)).toBe(true);
+  });
+
+  it('discards hidden RGB even for a one-pixel transparent placeholder', () => {
+    const input = sprite('transparent', 1, 1);
+    input.pixels.set([25, 50, 75, 0]);
+    const page = pack({ sprites: [input], options: { extrude: 0 } }).pages[0]!;
+    expect([...page.pixels]).toEqual([0, 0, 0, 0]);
+  });
+});
