@@ -56,13 +56,14 @@ const outputs = [
 ];
 ```
 
-For `ui.png.astc.ktx` use `nameSuffix: '.png.astc'`. The CLI flag `--outputs`
+The ASTC container defaults to `ktx` (KTX 1). Set `filename: '{page}.png.{type}.{ext}'` for `ui.png.astc.ktx`, or `'{page}-{blockSize}.{ext}'` for `ui-6x6.ktx`. Each flat template needs exactly one `{page}`, including the page number when present, and the correct final extension. Use either `filename` or `nameSuffix` per output. The metadata filename stays unchanged. The CLI flag `--outputs`
 replaces the whole list. Encoder flags apply to all matching variants in
 the final list. Specifying flags for an absent type is an error. Use JSON
 for multiple variants of the same type. See [the mapping example](../examples/outputs.mjs).
 
 | Field       | CLI                | Default  | Meaning                                                   |
 | ----------- | ------------------ | -------- | --------------------------------------------------------- |
+| container   | --astc-container   | ktx      | KTX 1                                                     |
 | blockSize   | --astc-block       | 4x4      | Any of the 14 standard 2D sizes in ASTC_BLOCKS            |
 | quality     | --astc-quality     | thorough | fastest, fast, medium, thorough, verythorough, exhaustive |
 | colorSpace  | --astc-color-space | linear   | linear or srgb LDR sampling profile                       |

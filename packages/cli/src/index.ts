@@ -47,6 +47,7 @@ Usage: spritecrate pack [glob ...] [options]
   --png-filter <mode>  auto (smaller file), on or off
   Use --outputs astc for KTX only or --outputs png,astc for both. Requires astcenc.
   Encoder flags apply to all selected outputs of that type.
+  --astc-container <name>   ASTC container (ktx)
   --astc-block <size>       2D block size (default: 4x4)
   --astc-quality <preset>   fastest, fast, medium, thorough (default), verythorough, exhaustive
   --astc-color-space <mode> linear (default) or srgb
@@ -86,6 +87,7 @@ async function main(): Promise<void> {
         image: { type: 'string' },
         'png-level': { type: 'string' },
         'png-filter': { type: 'string' },
+        'astc-container': { type: 'string' },
         'astc-block': { type: 'string' },
         'astc-quality': { type: 'string' },
         'astc-color-space': { type: 'string' },
@@ -201,6 +203,8 @@ async function main(): Promise<void> {
       : { suffixInitialValue: Number(values['suffix-initial-value']) }),
   };
   const astc: AstcOptions = {};
+  if (typeof values['astc-container'] === 'string')
+    astc.container = values['astc-container'] as 'ktx';
   if (values['astc-flip-y']) astc.flipY = true;
   if (values['astc-premultiply']) astc.premultiply = true;
   if (typeof values['astc-block'] === 'string')

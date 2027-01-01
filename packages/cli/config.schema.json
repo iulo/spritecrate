@@ -179,7 +179,15 @@
               },
               "filter": {
                 "enum": ["auto", "on", "off"]
+              },
+              "filename": {
+                "type": "string",
+                "description": "One {page} token, optional {type}, {ext}, and ASTC {blockSize}.",
+                "pattern": "^[a-zA-Z0-9._{}-]+$"
               }
+            },
+            "not": {
+              "required": ["filename", "nameSuffix"]
             }
           },
           {
@@ -228,7 +236,18 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 100
+              },
+              "filename": {
+                "type": "string",
+                "description": "One {page} token, optional {type}, {ext}, and ASTC {blockSize}.",
+                "pattern": "^[a-zA-Z0-9._{}-]+$"
+              },
+              "container": {
+                "const": "ktx"
               }
+            },
+            "not": {
+              "required": ["filename", "nameSuffix"]
             }
           },
           {
@@ -242,7 +261,15 @@
               "nameSuffix": {
                 "type": "string",
                 "pattern": "^[a-zA-Z0-9._-]*$"
+              },
+              "filename": {
+                "type": "string",
+                "description": "One {page} token, optional {type}, {ext}, and ASTC {blockSize}.",
+                "pattern": "^[a-zA-Z0-9._{}-]+$"
               }
+            },
+            "not": {
+              "required": ["filename", "nameSuffix"]
             }
           }
         ]

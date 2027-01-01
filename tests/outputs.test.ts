@@ -225,3 +225,45 @@ it.skipIf(!process.env.ASTCENC)(
     expect(hit.report.outputs).toEqual(result.report.outputs);
   },
 );
+
+it.each([
+  { type: 'astc', container: 'ktx2' },
+  { type: 'png', container: 'ktx' },
+  { type: 'png', filename: '../{page}.{ext}' },
+  { type: 'png', filename: 'file.png' },
+  { type: 'png', filename: '{page}-{page}.png' },
+  { type: 'png', filename: '{page}-{blockSize}.png' },
+  { type: 'astc', filename: '{page}.png' },
+  { type: 'png', filename: '{page}.png', nameSuffix: '-a' },
+])('rejects invalid texture container or filename %j', async (output) => {
+  await expect(pack({ inputs: [], outputs: [output as TextureOutput] })).rejects.toMatchObject({
+    code: 'INVALID_OPTIONS',
+  });
+});
+it('expands names per logical page and keeps the descriptor stem', async () => {
+  const result = await pack({
+    ...(await sample()),
+    outputs: [{ type: 'png', filename: 'x-{page}-{type}.{ext}' }],
+  });
+  expect(result.files.map((f) => f.name)).toEqual(['x-ui.v1-png.png', 'ui.v1.json']);
+  expect(JSON.parse(Buffer.from(result.files[1]!.data).toString()).meta.image).toBe(
+    'x-ui.v1-png.png',
+  );
+});
+it.skipIf(!process.env.ASTCENC)('expands ASTC block names and KTX sidecars', async () => {
+  const result = await pack({
+    ...(await sample()),
+    outputs: [
+      'png',
+      { type: 'astc', container: 'ktx', filename: '{page}.png.{type}.{ext}' },
+      { type: 'astc', blockSize: '6x6', filename: '{page}-{blockSize}.{ext}' },
+    ],
+  });
+  expect(result.files.map((f) => f.name)).toEqual([
+    'ui.v1.png',
+    'ui.v1.png.astc.ktx',
+    'ui.v1-6x6.ktx',
+    'ui.v1.json',
+  ]);
+  expect(result.report.astc!.every((row) => row.container === 'ktx')).toBe(true);
+});

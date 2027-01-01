@@ -161,7 +161,7 @@ async function runPack(request: PackRequest, output?: DirectoryOptions): Promise
     if (encoder) {
       for (const [index, output] of outputs.entries()) {
         if (output.type !== 'astc') continue;
-        const { type: _type, nameSuffix: _suffix, ...settings } = output;
+        const { type: _type, filename: _filename, ...settings } = output;
         for (const [i, page] of pages.entries()) {
           const name = page.textures[index]!.file;
           const { file, report } = await encodeAstcPage(

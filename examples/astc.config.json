@@ -7,7 +7,8 @@
     "png",
     {
       "type": "astc",
-      "nameSuffix": ".png.astc",
+      "container": "ktx",
+      "filename": "{page}.png.{type}.{ext}",
       "blockSize": "6x6",
       "quality": "thorough",
       "premultiply": true,

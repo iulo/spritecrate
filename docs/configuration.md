@@ -89,7 +89,7 @@ CLI 用 `--outputs png,astc` 替换整个配置列表。随后 `--png-level`、`
 
 在 `outputs` 中选择 `"astc"` 或 `{ "type": "astc", "blockSize": "6x6" }`。使用 `ASTCENC` 或 PATH 提供 Arm astcenc，实测 5.7.1。普通图集无需安装。只选 ASTC 时不执行兜底 PNG 编码。主纹理为 ASTC 时，内置描述格式限于通用 JSON、Phaser 和 PixiJS，也可自定义导出。加载器须支持相应的 KTX 和压缩块。
 
-ASTC 对象还接受 `quality`、`colorSpace`、`flipY`、`premultiply` 和 `minimumPsnr`。排布评分仍由 `atlas.blockAlignment` 控制。需要输出 `ui.png.astc.ktx` 时，将 ASTC 项的 `nameSuffix` 设为 `.png.astc`，见[游戏配置示例](../examples/astc.config.json)。
+ASTC 的 `container` 默认且仅支持 `ktx`（KTX 1），CLI 对应 `--astc-container ktx`。文件名模板必须包含一次 `{page}`（含页号）并使用对应扩展名，可使用 `{type}`、`{ext}` 和 ASTC 专用的 `{blockSize}`。每项只能指定 `filename` 或 `nameSuffix` 之一，禁止目录。ASTC 对象还接受 `quality`、`colorSpace`、`flipY`、`premultiply` 和 `minimumPsnr`。排布评分仍由 `atlas.blockAlignment` 控制。需要输出 `ui.png.astc.ktx` 时，将 ASTC 项的 `filename` 设为 `{page}.png.{type}.{ext}`，见[游戏配置示例](../examples/astc.config.json)。
 
 每页写入前检查 KTX 头、尺寸、块数据并回读画质。目录写入会把记录放在受管清单对应 KTX 条目的 `astc` 字段。SDK 也可读取 `report.astc`。有 PNG 时源哈希取自列表中首个 PNG，否则取自变换前的图集 RGBA。需要额外裁切、减色时，可将最终图交给 `encodeAstc`，将报告写入项目自己的来源记录。详见 [ASTC 说明](astc.md)。
 

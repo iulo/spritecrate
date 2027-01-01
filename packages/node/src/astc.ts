@@ -35,6 +35,8 @@ export const ASTC_QUALITIES = [
   'exhaustive',
 ] as const;
 export interface AstcOptions {
+  /** Single-level KTX 1. */
+  container?: 'ktx';
   blockSize?: (typeof ASTC_BLOCKS)[number];
   quality?: (typeof ASTC_QUALITIES)[number];
   colorSpace?: 'linear' | 'srgb';
@@ -64,6 +66,7 @@ export interface AstcOutput {
 }
 
 const defaults: Required<AstcOptions> = {
+  container: 'ktx',
   blockSize: '4x4',
   quality: 'thorough',
   colorSpace: 'linear',
@@ -82,6 +85,7 @@ export function resolveAstc(value: AstcOptions): Required<AstcOptions> {
     throw new AtlasError('INVALID_OPTIONS', 'Expected ASTC options');
   const options = { ...defaults, ...value };
   if (
+    options.container !== 'ktx' ||
     !ASTC_BLOCKS.includes(options.blockSize) ||
     !ASTC_QUALITIES.includes(options.quality) ||
     !['linear', 'srgb'].includes(options.colorSpace) ||
@@ -93,7 +97,7 @@ export function resolveAstc(value: AstcOptions): Required<AstcOptions> {
   )
     throw new AtlasError(
       'INVALID_OPTIONS',
-      'Invalid ASTC block size, quality, color space, transform or minimum PSNR',
+      'Invalid ASTC container (expected ktx), block size, quality, color space, transform or minimum PSNR',
     );
   return options;
 }
