@@ -9,9 +9,9 @@ executable.
 ## Pick the output for each atlas
 
 ```sh
-spritecrate pack 'assets/*.png' --name ui --out-dir dist/ui
-spritecrate pack 'assets/*.png' --name ui --out-dir dist/ui --outputs png,astc
-spritecrate pack 'assets/*.png' --name ui --out-dir dist/ui --outputs astc --astc-block 6x6
+npx @spritecrate/cli pack "assets/*.png" --name ui --out-dir dist/ui
+npx @spritecrate/cli pack "assets/*.png" --name ui --out-dir dist/ui --outputs png,astc
+npx @spritecrate/cli pack "assets/*.png" --name ui --out-dir dist/ui --outputs astc --astc-block 6x6
 ```
 
 - The default writes `ui.png` and `ui.json`.

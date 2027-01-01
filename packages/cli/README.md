@@ -1,41 +1,45 @@
 # @spritecrate/cli
 
-Pack sprites into PNG, JPEG, or WebP texture atlases and engine metadata from the command line.
+Build texture atlases from the command line. Pack sprites once for PNG, WebP, JPEG and optional ASTC output. Export frame data for Phaser, PixiJS, Cocos or a custom loader.
 
-```bash
-npm install --save-dev @spritecrate/cli
-npx @spritecrate/cli pack "assets/**/*.png" --out-dir dist/atlas --format phaser4
-```
-
-```bash
-npx @spritecrate/cli pack --config spritecrate.config.json
-npx @spritecrate/cli pack --config spritecrate.config.json --dry-run --json
-npx @spritecrate/cli --help
-```
-
-JSON configuration supports Schema completion. See the configuration reference for paths and export formats.
-
-Use `--png-level 0` through `--png-level 9` and `--png-filter auto|on|off` for PNG packing and splitting. Defaults are 9 and `auto`. Add `--profile` for stage timings and image byte counts.
+Requires Node.js 22.18+. Put some PNGs in `assets/` and run:
 
 ```sh
-npx @spritecrate/cli pack "assets/**/*.png" --incremental --png-level 7 --profile --json
+npx @spritecrate/cli pack "assets/**/*.png" --name ui --format phaser4 --out-dir dist/ui
 ```
 
-Use one output directory per atlas. A verified hit skips rebuilding. Use `--force` to refresh the cache while retaining protection for edited files.
+A single-page build writes `ui.png` and `ui.json`. Install locally with `npm install -D @spritecrate/cli` for repeated builds. Use a separate output directory per atlas. Rebuilding removes obsolete, unedited outputs from the same managed directory.
 
-### ASTC textures
-
-Install [Arm astcenc](https://github.com/ARM-software/astc-encoder/releases) on PATH or set `ASTCENC` to its executable. Ordinary builds require no extra tool.
+## Common commands
 
 ```sh
-spritecrate pack 'assets/*.png' --name ui --outputs png,astc --astc-block 6x6
-spritecrate pack 'assets/*.png' --name ui --outputs astc --astc-block 6x6
+# One layout with PNG and WebP, plus cache checks and a timing report
+npx @spritecrate/cli pack "assets/*.png" --outputs png,webp --out-dir dist/build --incremental --profile --json
+
+# Restore frames from the first example
+npx @spritecrate/cli split dist/ui/ui.json --out-dir dist/sprites
+
+# Split a fixed grid
+npx @spritecrate/cli split grid.png --width 32 --height 32 --out-dir dist/tiles
+
+# Validate a JSON configuration without writing files
+npx @spritecrate/cli pack --config spritecrate.config.json --dry-run
 ```
 
-Use `outputs: ['png', 'astc']` to emit both `ui.png` and `ui.ktx`. The first output is the texture referenced by metadata. Swap the order to reference KTX instead. Use `outputs: [{ type: 'astc', blockSize: '6x6' }]` for KTX alone. Select a compatible loader for compressed textures. See [the ASTC guide](https://github.com/iulo/spritecrate/blob/main/docs/astc.md) and [SDK example](https://github.com/iulo/spritecrate/blob/main/examples/node-astc.mjs).
+`--format` picks the metadata exporter. `--outputs` selects textures, with the first referenced by the descriptor. For PNG use `--png-level` (0–9) and `--png-filter` (auto, on, off).
+
+## GPU textures
+
+Install [Arm astcenc](https://github.com/ARM-software/astc-encoder/releases) on PATH or set `ASTCENC` to the executable. This command generates PNG and KTX variants. Use `--outputs astc` for KTX alone. A compatible runtime loader is required.
+
+```sh
+npx @spritecrate/cli pack "assets/*.png" --name ui --out-dir dist/variants --outputs png,astc --astc-block 6x6
+```
 
 ## Documentation
 
+- [Packing comparison and data](https://github.com/iulo/spritecrate/blob/main/benchmarks/compare/README.md)
+- [Upgrade guide](https://github.com/iulo/spritecrate/blob/main/docs/migration.md)
 - [Project README](https://github.com/iulo/spritecrate#readme)
 - [简体中文](https://github.com/iulo/spritecrate/blob/main/README_CN.md)
 - [Configuration](https://github.com/iulo/spritecrate/blob/main/docs/configuration.md)
@@ -45,12 +49,3 @@ Based in part on [odrick/free-tex-packer-core](https://github.com/odrick/free-te
 ## License
 
 MIT © 2026 [iulo](https://github.com/iulo).
-
-## Export targets
-
-Built-in exporters include Phaser 4/3, PixiJS, Cocos, Godot, Spine, Unity, Unreal Paper2D, Starling, UIKit, Egret, JSON, XML, and CSS. See the [format and option list](https://github.com/iulo/spritecrate/blob/main/docs/configuration.md). Phaser and PixiJS have WebGL rendering checks; Cocos plist has metadata/pixel reconstruction tests, with editor/runtime validation pending. See the [framework guide](https://github.com/iulo/spritecrate/blob/main/docs/frameworks.md).
-
-```sh
-npx @spritecrate/cli split dist/atlas/game.json --out-dir dist/sprites
-npx @spritecrate/cli split grid.png --width 32 --height 32 --out-dir dist/tiles
-```

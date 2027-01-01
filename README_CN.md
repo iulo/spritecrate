@@ -2,25 +2,119 @@
 
 [English](README.md) | 简体中文
 
-面向 JavaScript 项目的纹理图集打包工具，提供 SDK 和命令行支持。
+[![npm](https://img.shields.io/npm/v/%40spritecrate%2Fcli?label=npm)](https://www.npmjs.com/package/@spritecrate/cli)
+[![CI](https://github.com/iulo/spritecrate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iulo/spritecrate/actions/workflows/ci.yml)
+[![Node.js 22.18+](https://img.shields.io/badge/Node.js-22.18%2B-408443)](https://nodejs.org/)
+[![MIT](https://img.shields.io/badge/license-MIT-3674b5)](LICENSE)
 
-将 PNG、JPEG、WebP 散图合并为图集，生成 Phaser 4、PixiJS 和 Cocos 的描述文件，适合接入游戏资源构建流程。
+**一次排布，多种纹理输出。**
+
+SpriteCrate 是面向游戏开发的图集工具。用命令行或 TypeScript SDK 将散图打成图集，同一套帧坐标可输出 PNG、WebP、JPEG 和 ASTC 纹理。开启 `--incremental` 可跳过未变化的图集。
+
+![8 张像素图标排入一张 170 × 146 图集，输出 PNG、WebP、KTX 和 JSON](docs/assets/spritecrate.png)
+
+[快速开始](#快速开始) · [排布对比](#排布对比) · [纹理输出](#纹理输出) · [引擎支持](#引擎支持) · [升级指南](docs/migration.md)
+
+## 快速开始
+
+使用 Node.js 22.18 或更高版本。把散图放在 `assets/` 下，或者将[示例中的 8 张图标](examples/sprites/)复制到该目录。命令行可以独立使用。
+
+```sh
+npx @spritecrate/cli pack "assets/**/*.png" --name ui --format phaser4 --out-dir dist/ui
+```
+
+用示例图标运行后，`dist/ui/` 下会生成 `ui.png`（170 × 146）和 `ui.json`，爱心图标的帧名为 `assets/heart.png`。素材超过单页上限时可生成多页。
+
+项目中建议用 `npm install -D @spritecrate/cli` 安装并提交锁文件。**每组图集独占一个输出目录。** 重建会清理该目录中本工具生成且未被修改的旧产物，保留无关文件并保护手工修改。
+
+## 排布对比
+
+这次基准包含 **20 组、1,188 张输入图**，统一去重后排入 1,186 个矩形。SpriteCrate 默认的 `best` 模式生成的图集总面积比 Free Texture Packer Core **小 4.09%**，比 maxrects-packer **小 7.22%**。与两者分别比较，均为 19 组面积更小、1 组持平。
+
+| 排布工具                       | 总页数 | 总像素面积 | ASTC 6×6 字节数¹ | PNG 字节数² |
+| ------------------------------ | -----: | ---------: | ---------------: | ----------: |
+| SpriteCrate 0.5.0              |     39 | 12,766,142 |        5,716,688 |     348,790 |
+| Free Texture Packer Core 0.5.0 |     39 | 13,310,294 |        5,955,072 |     354,918 |
+| maxrects-packer 3.0.0          |     42 | 13,759,283 |        6,161,264 |     355,815 |
+
+¹ 按实际页尺寸向上取整计算 ASTC 块数据，不含 KTX 文件头和 mipmap。² 使用相同的合成像素和同一套 PNG 编码参数实测。PNG 总字节数分别减少 **1.73%** 和 **1.97%**，部分单张 PNG 反而更大。
+
+样本包含 4 组真实动画帧尺寸和 16 组生成数据。三方使用相同的含间距矩形，均关闭旋转。Free Texture Packer Core 使用 `OptimalPacker`，maxrects-packer 每组从三种策略中择优。[复现实验](benchmarks/compare/) · [逐组数据](benchmarks/compare/results.json)
+
+以下是 `animation-2` 的实际排布。三张图使用相同比例，编号相同代表同一帧。
+
+![三款工具对相同 25 帧的排布](docs/assets/layout-comparison.svg)
+
+## 纹理输出
+
+`format` 选择描述文件格式，`atlas` 控制排布，`outputs` 列出要编码的纹理。**描述文件引用列表中的第一项。** 省略列表时默认只生成 PNG。
+
+| 命令行参数           | 纹理文件        | ui.json 引用 |
+| -------------------- | --------------- | ------------ |
+| `--outputs png,webp` | ui.png、ui.webp | ui.png       |
+| `--outputs png,astc` | ui.png、ui.ktx  | ui.png       |
+| `--outputs astc,png` | ui.ktx、ui.png  | ui.ktx       |
+| `--outputs astc`     | ui.ktx          | ui.ktx       |
+
+输出 ASTC 时，将 [Arm astcenc](https://github.com/ARM-software/astc-encoder/releases) 加入 PATH 或通过 `ASTCENC` 指定可执行文件。运行时需要加载器支持 KTX 1 并选择合适的纹理。导出多种格式不会让引擎自动切换。
+
+安装 astcenc 后，用示例图标复现页首的四份产物。
+
+```sh
+npx @spritecrate/cli pack "assets/*.png" --name ui --outputs png,webp,astc --astc-block 6x6 --out-dir dist/variants
+```
+
+多种 KTX 规格可用 `nameSuffix` 或 `filename` 区分。自定义加载器可以从 `report.outputs` 获取每页的文件名、方向、预乘和色彩空间。[ASTC 说明](docs/astc.md) · [多规格示例](examples/outputs.mjs)
+
+## Node.js SDK
+
+运行 `npm install -D @spritecrate/node` 安装，将下方示例保存为 `build.mjs`。所有包都使用 ES 模块。
+
+```js
+import { packToDirectory } from '@spritecrate/node';
+
+const result = await packToDirectory(
+  {
+    inputs: ['assets/**/*.png'],
+    format: 'phaser4',
+    atlas: { name: 'ui', maxWidth: 2048, maxHeight: 2048 },
+    outputs: [{ type: 'png', compressionLevel: 7 }, 'webp'],
+    profile: true,
+  },
+  { directory: 'dist/sdk', incremental: true },
+);
+
+console.log(result.report.cache, result.report.outputs);
+```
+
+输入不变时连续运行两次，缓存状态依次为 `miss` 和 `hit`。命中前会校验输入、配置、版本和已生成文件，命中后跳过解码、排布与写入。
+
+- [`pack()`](examples/node-basic.mjs) 支持 glob 和 `{ id, data: Uint8Array }`，返回内存产物。
+- [`packBatch()`](examples/node-batch.mjs) 支持限制并发数，按请求顺序返回多组图集。
+- `@spritecrate/core` 直接处理 RGBA 数据，不依赖 Node.js、DOM 或图片编解码器。
+
+## 常用命令
+
+```sh
+# 增量构建并输出 JSON 性能报告
+npx @spritecrate/cli pack "assets/*.png" --out-dir dist/build --incremental --profile --json
+
+# 将快速开始里的图集拆回散图
+npx @spritecrate/cli split dist/ui/ui.json --out-dir dist/sprites
+
+# 按固定网格切图
+npx @spritecrate/cli split sheet.png --width 32 --height 32 --out-dir dist/tiles
+```
+
+用 `--config spritecrate.config.json` 读取 [JSON 配置](docs/configuration.md)。配置内路径相对于配置文件，命令行路径相对于工作目录。`--dry-run` 执行处理但不写文件，`--force` 强制重建并保留手工修改保护。
+
+## 引擎支持
 
 <p>
   <a href="https://phaser.io/"><img src="docs/assets/frameworks/phaser.png" alt="Phaser 4" height="48"></a>&nbsp;&nbsp;&nbsp;
   <a href="https://pixijs.com/"><img src="docs/assets/frameworks/pixijs.svg" alt="PixiJS" height="48"></a>&nbsp;&nbsp;&nbsp;
   <a href="https://www.cocos.com/creator"><img src="docs/assets/frameworks/cocos.png" alt="Cocos" height="48"></a>
 </p>
-
-## 特性
-
-- **图集排布**：五种 MaxRects 策略及自动尺寸搜索，支持多页、固定尺寸、2 的幂尺寸和正方形约束。
-- **素材处理**：透明裁边、重复图片合并、可选 90° 旋转和边缘像素扩展。
-- **多种导出**：Phaser 4/3、PixiJS 多页 JSON、Cocos plist、通用 JSON Hash/Array；SDK 支持自定义导出。
-- **构建集成**：命令行、JSON 配置、dry-run 和机器可读的执行结果。
-- **TypeScript 支持**：完整类型声明，可单独使用不依赖 Node.js 或 DOM 的核心包。
-
-## 支持的框架与引擎
 
 | 框架 / 引擎                   | 导出格式  | 图集旋转 | 验证范围                                                          |
 | ----------------------------- | --------- | -------- | ----------------------------------------------------------------- |
@@ -33,215 +127,24 @@
 
 加载示例和验证边界见[框架集成文档](docs/frameworks.md)。[图标来源及许可](docs/assets/frameworks/README.md)。
 
-## 快速开始
+Godot、Spine、Unity、Unreal Paper2D、Starling、UIKit、Egret、XML、CSS 等导出选项见[完整列表](docs/configuration.md)。自定义导出器可通过 `page.textures` 读取所有纹理变体。
 
-安装 Node.js SDK：
+## 排布选项
 
-```bash
-npm install @spritecrate/node
-```
-
-安装命令行工具（npm 包名为 `@spritecrate/cli`，可执行命令名为 `spritecrate`）：
-
-```bash
-npm install --save-dev @spritecrate/cli
-npx @spritecrate/cli pack "assets/**/*.png" --out-dir dist/atlas --format phaser4
-```
-
-需要 Node.js 22.18.0 或更高版本，所有包均为 ESM。
-
-## 使用
-
-### 命令行
-
-将指定目录中的 PNG 打包为 Phaser 4 图集：
-
-```bash
-npx @spritecrate/cli pack "assets/**/*.png" \
-  --out-dir dist/atlas \
-  --name characters \
-  --format phaser4
-```
-
-从现有图集还原散图，或按 32 × 32 网格切图：
-
-```sh
-npx @spritecrate/cli split dist/atlas/characters.json --out-dir dist/sprites
-npx @spritecrate/cli split sheet.png --width 32 --height 32 --out-dir dist/tiles
-```
-
-`--keep-trim` 按裁边后的尺寸输出。打包支持 `--scale`、`--scale-method`、`--outputs` 和 `--remove-file-extension`。除 Phaser 4/3、PixiJS 和 Cocos 外，还可导出 Godot、Spine、Unity、Unreal Paper2D、Starling、UIKit、Egret、XML 和 CSS。完整选项见[配置文档](docs/configuration.md)。
-
-也可以使用 JSON 配置文件：
-
-```json
-{
-  "inputs": ["assets/**/*.png"],
-  "outDir": "dist/atlas",
-  "format": "phaser4",
-  "atlas": {
-    "name": "characters",
-    "maxWidth": 2048,
-    "maxHeight": 2048,
-    "trim": true,
-    "extrude": 1
-  }
-}
-```
-
-保存为 `spritecrate.config.json` 后运行：
-
-```bash
-npx @spritecrate/cli pack --config spritecrate.config.json
-```
-
-预览产物而不写入文件，或获取 JSON 格式的执行结果：
-
-```bash
-npx @spritecrate/cli pack --config spritecrate.config.json --dry-run
-npx @spritecrate/cli pack --config spritecrate.config.json --json
-```
-
-配置文件中的路径相对于配置文件所在目录；命令行中传入的路径相对于当前工作目录。更多选项见[配置文档](docs/configuration.md)。
-
-### 纹理输出
-
-`format` 选择描述文件格式，`atlas` 控制排布，`outputs` 按顺序列出同一份排布需要生成的纹理。省略时只生成 PNG。默认参数可直接写格式名，单独调参时写对象。
-
-```ts
-const outputs = [
-  { type: 'png', compressionLevel: 7 },
-  { type: 'astc', blockSize: '4x4', nameSuffix: '-hd' },
-  { type: 'astc', blockSize: '6x6', nameSuffix: '-mobile' },
-  'webp',
-] as const;
-```
-
-描述文件引用首项。`report.outputs` 提供逐页的文件名和编码选项。相同格式可以用 `nameSuffix` 区分，见[完整示例](examples/outputs.mjs)。命令行 `--outputs` 替换整个列表，编码参数作用于最终列表中对应格式的所有项。
-
-### Node.js SDK
-
-```ts
-import { pack, writeOutput } from '@spritecrate/node';
-
-const result = await pack({
-  inputs: ['assets/**/*.png'],
-  atlas: {
-    name: 'characters',
-    maxWidth: 2048,
-    maxHeight: 2048,
-  },
-  format: 'phaser4',
-});
-
-await writeOutput(result.files, { directory: 'dist/atlas' });
-```
-
-`pack()` 返回产物内容和统计信息，`writeOutput()` 负责写入文件。也可以通过 `{ id, data: Uint8Array }` 直接传入 PNG、JPEG 或 WebP 字节。
-
-完整示例见 [examples/node-basic.mjs](examples/node-basic.mjs)。
-
-### 快速构建与增量输出
-
-```sh
-npx @spritecrate/cli pack "assets/**/*.png" --out-dir dist/ui --png-level 7 --png-filter auto --incremental --profile --json
-```
-
-PNG 默认使用无损等级 9。打包、拆图都支持 0–9 级压缩。滤波策略 `auto` 对每张图片分别开启、关闭自适应滤波，选择较小的文件，平局时选关闭。指定 `on` 或 `off` 只编码一次。压缩与 `atlas.packMode` 独立。日常开发可保留默认排布并选等级 7，临时预览可试等级 3 和关闭滤波。
-
-```ts
-import { packBatch, packToDirectory } from '@spritecrate/node';
-
-const result = await packToDirectory(
-  {
-    inputs: ['ui/*.png'],
-    outputs: [{ type: 'png', compressionLevel: 7, filter: 'auto' }],
-    profile: true,
-  },
-  { directory: 'dist/ui', incremental: true },
-);
-console.log(result.report.cache, result.report.profile);
-
-const batches = await packBatch([{ inputs: ['icons/*.png'] }, { inputs: ['effects/*.png'] }], {
-  concurrency: 2,
-});
-```
-
-`packBatch` 默认并发数为 2，按请求顺序返回内存产物。遇到失败后停止分配新任务，等待在途任务结束，再抛出输入顺序最早的错误。独立图集使用独立输出目录，见[批量打包示例](examples/node-batch.mjs)。
-
-`--incremental` 只在输入、配置、版本和输出校验均通过时跳过打包。使用 `--force` 强制重建并更新缓存，仍保留手工修改保护。`--profile` 输出阶段耗时、原始 RGBA 字节数、编码字节数和实际选择的 PNG 滤波策略。JSON 中的 `meta.version` 表示图集格式版本，保持 0.3.0。查询工具版本请使用 `spritecrate --version` 或 `VERSION`。
-
-### ASTC 图集
-
-把 [Arm astcenc](https://github.com/ARM-software/astc-encoder/releases) 加入 PATH 或用环境变量 `ASTCENC` 指定可执行文件。普通打包无需安装它。
-
-```sh
-spritecrate pack 'assets/*.png' --name ui --outputs png,astc --astc-block 6x6
-spritecrate pack 'assets/*.png' --name ui --outputs astc --astc-block 6x6
-```
-
-`outputs: ['png', 'astc']` 同时输出 `ui.png` 和 `ui.ktx`，描述文件引用首项 PNG。调换顺序后引用 KTX。设置 `outputs: [{ type: 'astc', blockSize: '6x6' }]` 只输出 KTX 和描述文件。加载 KTX 需要引擎支持。详见[配置说明](docs/configuration.md)和[接入示例](examples/node-astc.mjs)。
-
-### Phaser 4
-
-使用 Phaser 4 的 `multiatlas` 加载器读取导出的图集：
-
-```js
-// preload()
-this.load.multiatlas('characters', 'dist/atlas/characters.json', 'dist/atlas/');
-
-// create()
-this.add.image(100, 100, 'characters', 'assets/hero.png');
-```
-
-精灵名称保留输入文件的相对路径和扩展名。Phaser 4 导出要求关闭旋转，详见下方支持范围。
-
-### PixiJS
-
-通过 `--format pixijs` 导出后，加载第一个 JSON：
-
-```js
-import { Assets, Sprite } from 'pixi.js';
-
-const sheet = await Assets.load('dist/atlas/characters.json');
-const sheets = [sheet, ...sheet.linkedSheets];
-const texture = sheets.map((page) => page.textures['assets/hero.png']).find(Boolean);
-app.stage.addChild(new Sprite(texture));
-```
-
-多页时加载 `characters-0.json`，其余页会自动加载。Cocos 的导入方式见[框架集成文档](docs/frameworks.md#cocos-creator--cocos2d-x)。
-
-### 排布质量
-
-默认 `atlas.packMode: 'best'` 会尝试多种 MaxRects 策略及候选画布尺寸，确定排布后仅合成一次像素。结果的页数与总面积均不大于 `fast` 基线。搜索使用确定的工作量预算，不保证全局最优。
-
-SDK 或 JSON 配置中设置 `atlas.packMode: 'fast'`，可使用 0.1.2 的单次 BSSF 排布。固定尺寸输出仍保留指定尺寸。详见[排布行为与基准](docs/packing.md)。
-
-设置 `atlas.packMode: 'deep'` 可增加搜索起点，代价是更长的构建时间。面向块压缩纹理时，可用 `atlas.blockAlignment: { width: 6, height: 6 }` 按每页实际块数评分，不会强制补齐输出尺寸或改变图片格式。
-
-## 包
-
-| 包                  | 用途                                        |
-| ------------------- | ------------------------------------------- |
-| `@spritecrate/core` | RGBA 像素处理、图集排布、合成和描述文件导出 |
-| `@spritecrate/node` | Node.js SDK，提供图片编解码与文件读写       |
-| `@spritecrate/cli`  | 命令行工具，命令名为 `spritecrate`          |
-
-需要直接操作 RGBA 数据时，可单独安装 `@spritecrate/core`。
-
-Phaser 4 是主要目标，保留 `phaser3` 导出选项用于兼容。
+默认裁去透明边缘并合并重复图片。`atlas` 支持扩边、间距、旋转、正方形和 2 的幂尺寸。`packMode` 可选单次排布 `fast`、默认有限搜索 `best` 和增加搜索起点的 `deep`。`blockAlignment` 按占用的 GPU 块数评分，不强制补齐输出尺寸。[排布原理](docs/packing.md)
 
 ## 支持范围
 
 - PNG 和无损 WebP 保留透明通道，JPEG 输出将透明区域合成到黑色背景上。PNG 输出默认会分别开启和关闭自适应行滤波编码每页，保留体积更小的无损结果。
 - 通用 core/JSON 支持旋转；Phaser 4/3 导出禁止旋转，因为 Phaser 4.2.1 的实测渲染存在采样错误。
+- JSON 的 `meta.version` 表示图集格式版本（0.3.0）。工具版本请看 `npx @spritecrate/cli --version`。
 - 暂不提供 GUI、watch 或上游 GUI 工程文件迁移。
 
 输出目录由清单跟踪，已有的无关文件或被手工修改过的同名文件不会被覆盖。详细行为和资源限制见[配置文档](docs/configuration.md)。
 
 ## 文档
 
-- [从 SpriteTunk 迁移](docs/migration.md)
+- [升级到 0.5.0 与旧包迁移](docs/migration.md)
 - [配置与输出格式](docs/configuration.md)
 - [框架支持与加载方式](docs/frameworks.md)
 - [架构设计](docs/architecture.md)

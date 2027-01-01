@@ -2,26 +2,119 @@
 
 English | [简体中文](README_CN.md)
 
-A texture atlas packer for JavaScript projects, with a Node.js SDK and CLI.
+[![npm](https://img.shields.io/npm/v/%40spritecrate%2Fcli?label=npm)](https://www.npmjs.com/package/@spritecrate/cli)
+[![CI](https://github.com/iulo/spritecrate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iulo/spritecrate/actions/workflows/ci.yml)
+[![Node.js 22.18+](https://img.shields.io/badge/Node.js-22.18%2B-408443)](https://nodejs.org/)
+[![MIT](https://img.shields.io/badge/license-MIT-3674b5)](LICENSE)
 
-Combine PNG, JPEG, and WebP sprites into texture atlases and export metadata for Phaser 4, PixiJS, and Cocos. Use it in your asset pipeline or work directly with RGBA pixels through the standalone core.
+**One layout. Multiple texture formats.**
+
+SpriteCrate packs sprites into texture atlases for games. Use the CLI or TypeScript SDK to generate PNG, WebP, JPEG and ASTC textures from the same frame coordinates. Skip unchanged builds with `--incremental`.
+
+![Eight pixel-art sprites packed into one 170 × 146 atlas with PNG, WebP, KTX and JSON outputs](docs/assets/spritecrate.png)
+
+[Quick start](#quick-start) · [Packing comparison](#packing-comparison) · [Texture outputs](#texture-outputs) · [Engine support](#engine-support) · [Upgrading](docs/migration.md)
+
+## Quick start
+
+Use Node.js 22.18 or newer. Put your sprites in `assets/`, or copy the [eight sample icons](examples/sprites/) there. The CLI works without installing the SDK.
+
+```sh
+npx @spritecrate/cli pack "assets/**/*.png" --name ui --format phaser4 --out-dir dist/ui
+```
+
+With the sample icons, you get `dist/ui/ui.png` (170 × 146) and `dist/ui/ui.json`. The frame ID for the heart is `assets/heart.png`. Larger inputs can span several pages.
+
+For repeatable builds, install the CLI locally with `npm install -D @spritecrate/cli` and commit your lockfile. Use one output directory per atlas. SpriteCrate removes obsolete, unedited files it owns and protects unrelated or manually edited files.
+
+## Packing comparison
+
+Across **20 sets** with 1,188 inputs (1,186 after deduplication), SpriteCrate's default `best` used **4.09% less total page area** than Free Texture Packer Core and **7.22% less** than maxrects-packer. It used less area on 19 sets and tied on one against each comparator.
+
+| Packer                         | Pages | Total pixels | ASTC 6×6 bytes¹ | PNG bytes² |
+| ------------------------------ | ----: | -----------: | --------------: | ---------: |
+| SpriteCrate 0.5.0              |    39 |   12,766,142 |       5,716,688 |    348,790 |
+| Free Texture Packer Core 0.5.0 |    39 |   13,310,294 |       5,955,072 |    354,918 |
+| maxrects-packer 3.0.0          |    42 |   13,759,283 |       6,161,264 |    355,815 |
+
+¹ Calculated block payload, excluding the KTX header and mipmaps. ² Measured with identical synthetic pixels and the same PNG encoder. The PNG savings were **1.73%** and **1.97%** respectively. Some individual PNGs grew.
+
+The inputs cover four real animation dimension sets and 16 generated sets. All three packers received the same padded rectangles with rotation disabled. We used Free Texture Packer Core's `OptimalPacker` and the best of three maxrects-packer strategies for each set. [Reproduce the comparison](benchmarks/compare/) · [Per-set data](benchmarks/compare/results.json)
+
+The same 25 frames in `animation-2`, drawn to scale. Numbers identify matching frames.
+
+![Three layouts of the same 25 animation rectangles](docs/assets/layout-comparison.svg)
+
+## Texture outputs
+
+`format` selects the metadata exporter. `atlas` sets layout constraints. `outputs` lists the textures to encode. **The first output is the texture referenced by the descriptor.** Omit the list for PNG.
+
+| CLI                  | Textures        | Referenced by ui.json |
+| -------------------- | --------------- | --------------------- |
+| `--outputs png,webp` | ui.png, ui.webp | ui.png                |
+| `--outputs png,astc` | ui.png, ui.ktx  | ui.png                |
+| `--outputs astc,png` | ui.ktx, ui.png  | ui.ktx                |
+| `--outputs astc`     | ui.ktx          | ui.ktx                |
+
+For ASTC, install [Arm astcenc](https://github.com/ARM-software/astc-encoder/releases) on PATH or set `ASTCENC` to its executable. A compatible loader must select and upload KTX 1. The PNG reference alone does not enable automatic format switching.
+
+Recreate the banner with the sample sprites and astcenc installed.
+
+```sh
+npx @spritecrate/cli pack "assets/*.png" --name ui --outputs png,webp,astc --astc-block 6x6 --out-dir dist/variants
+```
+
+For multiple KTX variants, give each a distinct `nameSuffix` or `filename`. Use `report.outputs` to pass filenames, orientation, alpha and color space to a custom loader. [ASTC guide](docs/astc.md) · [Multi-output example](examples/outputs.mjs)
+
+## Node.js SDK
+
+Run `npm install -D @spritecrate/node` and save the example as `build.mjs`. The packages use ES modules.
+
+```js
+import { packToDirectory } from '@spritecrate/node';
+
+const result = await packToDirectory(
+  {
+    inputs: ['assets/**/*.png'],
+    format: 'phaser4',
+    atlas: { name: 'ui', maxWidth: 2048, maxHeight: 2048 },
+    outputs: [{ type: 'png', compressionLevel: 7 }, 'webp'],
+    profile: true,
+  },
+  { directory: 'dist/sdk', incremental: true },
+);
+
+console.log(result.report.cache, result.report.outputs);
+```
+
+Run twice with unchanged files to see `miss` then `hit`. A hit checks inputs, settings, versions and managed outputs before skipping decoding, packing and writing.
+
+- [`pack()`](examples/node-basic.mjs) accepts globs or `{ id, data: Uint8Array }` and returns files in memory.
+- [`packBatch()`](examples/node-batch.mjs) packs independent atlases with bounded concurrency and returns results in request order.
+- `@spritecrate/core` works directly on RGBA buffers without Node.js, a DOM or an image codec.
+
+## CLI recipes
+
+```sh
+# Reuse unchanged builds and print a machine-readable profile
+npx @spritecrate/cli pack "assets/*.png" --out-dir dist/build --incremental --profile --json
+
+# Restore the sprites from the quick start
+npx @spritecrate/cli split dist/ui/ui.json --out-dir dist/sprites
+
+# Split a fixed grid
+npx @spritecrate/cli split sheet.png --width 32 --height 32 --out-dir dist/tiles
+```
+
+Use [JSON configuration](docs/configuration.md) via `--config spritecrate.config.json`. Paths in the file are relative to its directory. CLI paths are relative to your working directory. `--dry-run` processes assets without writing. `--force` rebuilds while protecting manual edits.
+
+## Engine support
 
 <p>
   <a href="https://phaser.io/"><img src="docs/assets/frameworks/phaser.png" alt="Phaser 4" height="48"></a>&nbsp;&nbsp;&nbsp;
   <a href="https://pixijs.com/"><img src="docs/assets/frameworks/pixijs.svg" alt="PixiJS" height="48"></a>&nbsp;&nbsp;&nbsp;
   <a href="https://www.cocos.com/creator"><img src="docs/assets/frameworks/cocos.png" alt="Cocos" height="48"></a>
 </p>
-
-## Features
-
-- **Atlas packing** — five MaxRects strategies, automatic size search, multiple pages, fixed sizes, power-of-two dimensions, and square atlases.
-- **Sprite processing** — transparent trimming, deduplication, optional 90° rotation, and edge extrusion.
-- **Export formats** — Phaser 4/3, PixiJS, Cocos, Godot, Spine, Unity, Unreal Paper2D, Starling, UIKit, Egret, XML, CSS, JSON, and custom SDK exporters.
-- **Split and resize** — Extract sprites from atlas metadata or a fixed grid, resize sprites before packing, and control frame and page names.
-- **Build integration** — CLI, JSON configuration, dry runs, and machine-readable results.
-- **TypeScript support** — type declarations and a core package with no Node.js or DOM dependencies.
-
-## Supported frameworks
 
 | Framework                     | Format    | Atlas rotation | Validation                                                                                  |
 | ----------------------------- | --------- | -------------- | ------------------------------------------------------------------------------------------- |
@@ -30,221 +123,28 @@ Combine PNG, JPEG, and WebP sprites into texture atlases and export metadata for
 | **PixiJS**                    | `pixijs`  | Supported      | 8.23.0 · WebGL pixel comparison                                                             |
 | **Cocos Creator / Cocos2d-x** | `cocos2d` | Exported       | plist format 3 · metadata and pixel reconstruction tests; editor/runtime validation pending |
 
-All targets support multiple pages and transparent trimming. PixiJS loads related pages automatically; Cocos emits one image/plist pair per page. Generic `json-hash` and `json-array` output is also available for custom loaders.
+The four targets above support multiple pages and transparent trimming. PixiJS loads related pages automatically. Cocos emits one image/plist pair per page. Generic `json-hash` and `json-array` output is also available for custom loaders.
 
 See [framework integration](docs/frameworks.md) for loading examples and validation scope. [Logo sources and licenses](docs/assets/frameworks/README.md).
 
-## Quick start
+See the [export format list](docs/configuration.md) for Godot, Spine, Unity, Unreal Paper2D, Starling, UIKit, Egret, XML and CSS. Custom SDK exporters can read every texture variant from `page.textures`.
 
-Install the Node.js SDK:
+## Packing options
 
-```bash
-npm install @spritecrate/node
-```
-
-Install the CLI (`@spritecrate/cli`; executable: `spritecrate`):
-
-```bash
-npm install --save-dev @spritecrate/cli
-npx @spritecrate/cli pack "assets/**/*.png" --out-dir dist/atlas --format phaser4
-```
-
-Requires Node.js 22.18.0 or later. All packages are ESM.
-
-## Usage
-
-### CLI
-
-Pack PNG files into a Phaser 4 atlas:
-
-```bash
-npx @spritecrate/cli pack "assets/**/*.png" \
-  --out-dir dist/atlas \
-  --name characters \
-  --format phaser4
-```
-
-Split an existing atlas, or cut an image into 32 × 32 cells:
-
-```sh
-npx @spritecrate/cli split dist/atlas/characters.json --out-dir dist/sprites
-npx @spritecrate/cli split sheet.png --width 32 --height 32 --out-dir dist/tiles
-```
-
-Use `--keep-trim` to extract cropped frames. Pack options include `--scale`, `--scale-method`, `--outputs`, and `--remove-file-extension`. See the [configuration reference](docs/configuration.md) for format names and options.
-
-You can also use a JSON configuration file:
-
-```json
-{
-  "inputs": ["assets/**/*.png"],
-  "outDir": "dist/atlas",
-  "format": "phaser4",
-  "atlas": {
-    "name": "characters",
-    "maxWidth": 2048,
-    "maxHeight": 2048,
-    "trim": true,
-    "extrude": 1
-  }
-}
-```
-
-Save it as `spritecrate.config.json` and run:
-
-```bash
-npx @spritecrate/cli pack --config spritecrate.config.json
-```
-
-Preview the output without writing files, or return a JSON report:
-
-```bash
-npx @spritecrate/cli pack --config spritecrate.config.json --dry-run
-npx @spritecrate/cli pack --config spritecrate.config.json --json
-```
-
-Paths in a configuration file are relative to that file. Paths passed on the command line are relative to the current working directory. See the [configuration reference](docs/configuration.md) for all options.
-
-### Texture outputs
-
-`format` selects the metadata exporter. `atlas` controls the layout. `outputs` lists the textures to encode from that layout, in order. Omit it for PNG. Use a string for defaults or an object for per-texture settings.
-
-```ts
-const outputs = [
-  { type: 'png', compressionLevel: 7 },
-  { type: 'astc', blockSize: '4x4', nameSuffix: '-hd' },
-  { type: 'astc', blockSize: '6x6', nameSuffix: '-mobile' },
-  'webp',
-] as const;
-```
-
-The first texture is referenced by the descriptor. `report.outputs` lists all variants per page. Give variants unique filenames with `nameSuffix`. See [the complete example](examples/outputs.mjs). The CLI option `--outputs` replaces the configured list, then encoder flags apply to matching items.
-
-### Node.js SDK
-
-```ts
-import { pack, writeOutput } from '@spritecrate/node';
-
-const result = await pack({
-  inputs: ['assets/**/*.png'],
-  atlas: {
-    name: 'characters',
-    maxWidth: 2048,
-    maxHeight: 2048,
-  },
-  format: 'phaser4',
-});
-
-await writeOutput(result.files, { directory: 'dist/atlas' });
-```
-
-`pack()` returns output files and statistics. `writeOutput()` writes those files to disk. You can also pass encoded PNG, JPEG, or WebP bytes as `{ id, data: Uint8Array }`.
-
-See [examples/node-basic.mjs](examples/node-basic.mjs) for a complete example.
-
-### Build profiles and incremental output
-
-```sh
-npx @spritecrate/cli pack "assets/**/*.png" --out-dir dist/ui --png-level 7 --png-filter auto --incremental --profile --json
-```
-
-PNG defaults to lossless level 9. `auto` compares adaptive filtering on and off per page and takes the smaller PNG, choosing off on a tie. Pick `on` or `off` to encode once. Both pack and split accept levels 0–9. PNG controls are independent of `atlas.packMode`. To preview quickly, try level 3 with filtering off. To keep the normal layout, leave `packMode` at its default.
-
-```ts
-import { packBatch, packToDirectory } from '@spritecrate/node';
-
-const result = await packToDirectory(
-  {
-    inputs: ['ui/*.png'],
-    outputs: [{ type: 'png', compressionLevel: 7, filter: 'auto' }],
-    profile: true,
-  },
-  { directory: 'dist/ui', incremental: true },
-);
-console.log(result.report.cache, result.report.profile);
-
-const batches = await packBatch([{ inputs: ['icons/*.png'] }, { inputs: ['effects/*.png'] }], {
-  concurrency: 2,
-});
-```
-
-`packBatch` returns in-memory results in request order and defaults to two simultaneous requests. On failure, it stops assigning jobs, drains active ones and throws the earliest failed request in input order. See [the batch example](examples/node-batch.mjs) for separate output directories.
-
-Incremental packing checks input IDs, contents, resolved settings, tool and codec versions, platform and managed file hashes. A hit returns verified files without rewriting them. Changes rebuild the entire affected atlas. Keep one output directory per independent atlas. `--force` refreshes the cache and preserves protection for edited files. `--dry-run` always processes inputs without writing or updating the cache. Custom exporter functions bypass caching.
-
-`--profile` reports stage times in milliseconds, raw RGBA bytes, encoded image bytes and the selected PNG filter. Cache hits report verification time and the saved image statistics. The optional report never enters exported atlas data. For byte stability, JSON `meta.version` tracks the atlas format (0.3.0). Use `spritecrate --version` or `VERSION` for the tool release.
-
-### ASTC textures
-
-Install [Arm astcenc](https://github.com/ARM-software/astc-encoder/releases) on PATH or set `ASTCENC` to its executable. Ordinary builds require no extra tool.
-
-```sh
-spritecrate pack 'assets/*.png' --name ui --outputs png,astc --astc-block 6x6
-spritecrate pack 'assets/*.png' --name ui --outputs astc --astc-block 6x6
-```
-
-Use `outputs: ['png', 'astc']` to emit both `ui.png` and `ui.ktx`. The first output is the texture referenced by metadata. Swap the order to reference KTX instead. Use `outputs: [{ type: 'astc', blockSize: '6x6' }]` for KTX alone. Select a compatible loader for compressed textures. See [the ASTC guide](docs/astc.md) and [SDK example](examples/node-astc.mjs).
-
-### Phaser 4
-
-Load the exported atlas with Phaser's `multiatlas` loader:
-
-```js
-// preload()
-this.load.multiatlas('characters', 'dist/atlas/characters.json', 'dist/atlas/');
-
-// create()
-this.add.image(100, 100, 'characters', 'assets/hero.png');
-```
-
-Frame names preserve the input file's relative path and extension. Rotation must be disabled for Phaser 4 exports; see the limitations below.
-
-### PixiJS
-
-Export with `--format pixijs`, then load the first JSON page:
-
-```js
-import { Assets, Sprite } from 'pixi.js';
-
-const sheet = await Assets.load('dist/atlas/characters.json');
-const sheets = [sheet, ...sheet.linkedSheets];
-const texture = sheets.map((page) => page.textures['assets/hero.png']).find(Boolean);
-app.stage.addChild(new Sprite(texture));
-```
-
-For multiple pages, load `characters-0.json`; related pages load automatically. Cocos import instructions are in the [framework guide](docs/frameworks.md#cocos-creator--cocos2d-x).
-
-### Packing quality
-
-By default, `atlas.packMode: 'best'` tries multiple MaxRects strategies and candidate canvas sizes, then composites pixels once. It keeps page count and total area no larger than the `fast` baseline. Search has a deterministic work budget and does not guarantee a global optimum.
-
-Set `atlas.packMode: 'fast'` in SDK options or JSON configuration to use the single-pass BSSF layout from 0.1.2. Fixed-size output retains its specified dimensions. See [packing behavior and benchmarks](docs/packing.md).
-
-Use `atlas.packMode: 'deep'` for extra search grids at higher build cost. For block-compressed targets, `atlas.blockAlignment: { width: 6, height: 6 }` scores whole blocks per page without padding the output or changing its format.
-
-## Packages
-
-| Package             | Purpose                                                          |
-| ------------------- | ---------------------------------------------------------------- |
-| `@spritecrate/core` | RGBA processing, atlas packing, compositing, and metadata export |
-| `@spritecrate/node` | Node.js SDK with image codecs and file I/O                       |
-| `@spritecrate/cli`  | Command-line tool, available as `spritecrate`                    |
-
-Use `@spritecrate/core` on its own when you need to work directly with RGBA data.
-
-Phaser 4 is the primary target. The `phaser3` export remains available for compatibility.
+Sprites are trimmed and deduplicated by default. Configure edge extrusion, padding, rotation, square or power-of-two pages in `atlas`. `packMode` selects `fast` for a single pass, `best` for bounded search (default) or `deep` for additional search grids. `blockAlignment` scores occupied GPU blocks without resizing the output. [How packing works](docs/packing.md)
 
 ## Limitations
 
 - PNG and lossless WebP preserve alpha. JPEG output composites transparency onto black. By default, PNG output encodes each page with adaptive row filtering on and off and keeps the smaller lossless result.
 - The core and generic JSON exporters support rotation. Phaser 4/3 exports reject it because testing with Phaser 4.2.1 showed incorrect rendering of rotated frames.
+- JSON `meta.version` tracks the atlas format (0.3.0). Use `npx @spritecrate/cli --version` for the tool version.
 - No GUI, watch mode, or migration of upstream GUI project files yet.
 
 Output files are tracked in a manifest. Unrelated files and manually edited files are not overwritten. See the [configuration reference](docs/configuration.md) for output behavior and resource limits.
 
 ## Documentation
 
-- [Migrating from SpriteTunk](docs/migration.md)
+- [Upgrading to 0.5.0 and migrating from SpriteTunk](docs/migration.md)
 - [Configuration and export formats](docs/configuration.md)
 - [Supported frameworks and loading](docs/frameworks.md)
 - [Architecture](docs/architecture.md)
