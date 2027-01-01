@@ -126,6 +126,32 @@ await writeOutput(result.files, { directory: 'dist/atlas' });
 
 完整示例见 [examples/node-basic.mjs](examples/node-basic.mjs)。
 
+### 快速构建与增量输出
+
+```sh
+npx @spritecrate/cli pack "assets/**/*.png" --out-dir dist/ui --png-level 7 --png-filter auto --incremental --profile --json
+```
+
+PNG 默认使用无损等级 9。打包、拆图都支持 0–9 级压缩。滤波策略 `auto` 对每张图片分别开启、关闭自适应滤波，选择较小的文件，平局时选关闭。指定 `on` 或 `off` 只编码一次。压缩与 `atlas.packMode` 独立。日常开发可保留默认排布并选等级 7，临时预览可试等级 3 和关闭滤波。
+
+```ts
+import { packBatch, packToDirectory } from '@spritecrate/node';
+
+const result = await packToDirectory(
+  { inputs: ['ui/*.png'], pngCompressionLevel: 7, pngFilter: 'auto', profile: true },
+  { directory: 'dist/ui', incremental: true },
+);
+console.log(result.report.cache, result.report.profile);
+
+const batches = await packBatch([{ inputs: ['icons/*.png'] }, { inputs: ['effects/*.png'] }], {
+  concurrency: 2,
+});
+```
+
+`packBatch` 默认并发数为 2，按请求顺序返回内存产物。遇到失败后停止分配新任务，等待在途任务结束，再抛出输入顺序最早的错误。独立图集使用独立输出目录，见[批量打包示例](examples/node-batch.mjs)。
+
+`--incremental` 只在输入、配置、版本和输出校验均通过时跳过打包。使用 `--force` 强制重建并更新缓存，仍保留手工修改保护。`--profile` 输出阶段耗时、原始 RGBA 字节数、编码字节数和实际选择的 PNG 滤波策略。JSON 中的 `meta.version` 表示图集格式版本，保持 0.3.0。查询工具版本请使用 `spritecrate --version` 或 `VERSION`。
+
 ### Phaser 4
 
 使用 Phaser 4 的 `multiatlas` 加载器读取导出的图集：
@@ -177,7 +203,7 @@ Phaser 4 是主要目标，保留 `phaser3` 导出选项用于兼容。
 
 ## 支持范围
 
-- PNG 和无损 WebP 保留透明通道，JPEG 输出将透明区域合成到黑色背景上。PNG 输出会分别开启和关闭自适应行滤波编码每页，保留体积更小的无损结果。
+- PNG 和无损 WebP 保留透明通道，JPEG 输出将透明区域合成到黑色背景上。PNG 输出默认会分别开启和关闭自适应行滤波编码每页，保留体积更小的无损结果。
 - 通用 core/JSON 支持旋转；Phaser 4/3 导出禁止旋转，因为 Phaser 4.2.1 的实测渲染存在采样错误。
 - 暂不提供 GUI、watch 或上游 GUI 工程文件迁移。
 

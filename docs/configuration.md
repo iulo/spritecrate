@@ -36,6 +36,42 @@ JSON 配置示例：
 
 退出码：0 成功；2 配置/参数错误；3 输入、解码、尺寸或资源限制错误；1 输出或未预期执行错误。
 
+## 编码与构建选项
+
+JSON 配置把以下选项写在顶层。SDK 使用 `pack(request)` 和 `split(request)` 处理内存产物，使用 `packToDirectory(request, output)` 写入受管目录。PNG 编码和分析选项放在 request，目录和增量选项放在 output。
+
+| JSON 字段           | CLI 参数      | 默认值 | 行为                                                    |
+| ------------------- | ------------- | ------ | ------------------------------------------------------- |
+| pngCompressionLevel | --png-level   | 9      | 0–9 的整数，打包和拆图均适用                            |
+| pngFilter           | --png-filter  | auto   | auto 对比两路结果，大小相同时关闭滤波。on、off 固定单路 |
+| profile             | --profile     | false  | 在报告中增加阶段耗时和每张图的字节数                    |
+| incremental         | --incremental | false  | 校验输入与输出，跳过未变化的打包任务                    |
+| force               | --force       | false  | 强制重建并生成新的缓存记录                              |
+
+显式设置 PNG 参数时，输出格式必须为 PNG。滤波和压缩等级不改变布局或 RGBA。以下组合可直接写入 JSON 配置，CLI 拆图通过参数单独设置编码选项。
+
+| 用途         | atlas.packMode | pngCompressionLevel | pngFilter | incremental |
+| ------------ | -------------- | ------------------- | --------- | ----------- |
+| 兼容默认输出 | best           | 9                   | auto      | false       |
+| 快速预览     | fast           | 3                   | off       | true        |
+| 日常开发     | best           | 7                   | auto      | true        |
+| 优先解码速度 | best           | 9                   | off       | true        |
+| 优先体积     | deep           | 9                   | auto      | true        |
+
+这些是可选组合。运行环境不会自动切换配置。不同素材的压缩率和解码速度可能不同。
+
+### 缓存和报告
+
+每个输出目录归一个独立的图集任务管理。开启增量构建时，输入按解析后的 ID、顺序和内容计算摘要，配置使用生效值。缓存键还包含工具版本、编码库版本、系统和架构。命中前在目录锁内检查 `.spritecrate-manifest.json` 的缓存校验值和每个文件的 SHA-256。命中时仍需读取输入和产物，跳过解码、排布、编码和产物写入。图片增删、改名或内容变化会导致整组重建。
+
+缓存随受管清单一起提交和回滚。缓存字段缺失或损坏、受管输出缺失会触发重建。所有权清单本身无法解析时停止写入，保留现场。手工编辑过的目标文件仍受保护。`--force` 无需另传 `--incremental`。`--dry-run` 总是完整处理，跳过缓存和写入。自定义导出函数的结果可能受外部状态影响，因此跳过缓存。
+
+增量任务在 `report.cache` 返回 `hit`、`miss` 或 `forced`。开启分析后，`report.profile.timingsMs` 只列出实际执行的阶段。打包的 `pack` 阶段包括裁边、去重、排布和像素合成。拆图用 `loadAndSplit` 记录读取与拆分。每张图片在 `report.profile.images` 中记录文件名、`rawBytes`（未压缩 RGBA）、`encodedBytes` 和 PNG 实际滤波开关。缓存命中复用图片统计，不回放旧耗时。
+
+`packBatch(requests, { concurrency: 2 })` 并发处理多组内存请求。并发数必须是正整数，默认 2。结果按输入顺序返回。失败时等待已启动的任务结束，不再启动新任务。大图集可将并发数设为 1 降低峰值内存。详见[示例](../examples/node-batch.mjs)。
+
+导出 JSON 的 `meta.version` 保留图集格式版本 0.3.0，保证默认输出兼容。工具版本由 CLI 的 `--version` 和 SDK 的 `VERSION` 提供。
+
 ## Atlas 选项
 
 | 字段                | 默认值                        | 语义                                              |
@@ -137,7 +173,7 @@ writeOutput 使用锁、暂存文件、备份及 manifest。它拒绝覆盖非�
 
 - 解码统一为直通 alpha 的 sRGB RGBA。拆图输出 PNG。
 - 每个输入或输出页最多 16,777,216 像素；输入总像素和输出总像素分别最多 67,108,864；每次最多 10,000 个精灵。
-- 图片解码和编码顺序执行，尚无 watch、增量缓存、Worker 池。
+- 单任务顺序处理图片，PNG 的 auto 模式并行比较两种编码。多任务使用有界并发。尚无 watch 或 Worker 池。
 - 固定输入、配置和版本环境下排布及输出稳定；不保证不同原生编码器环境下 PNG 字节一致。
 - 不读取上游 GUI 工程，不承诺旧 SDK 配置或布局逐字节兼容。
 - ESM-only；CommonJS 调用方可使用动态 import。

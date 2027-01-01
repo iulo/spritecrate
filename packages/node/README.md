@@ -19,6 +19,22 @@ await writeOutput(result.files, { directory: 'dist/atlas' });
 
 Accepts file globs or named PNG, JPEG, or WebP bytes. Phaser 4 is the primary target; Phaser exports require rotation to be disabled.
 
+## Building multiple atlases
+
+```ts
+import { packBatch, packToDirectory } from '@spritecrate/node';
+
+const result = await packToDirectory(
+  { inputs: ['ui/*.png'], pngCompressionLevel: 7, pngFilter: 'auto', profile: true },
+  { directory: 'dist/ui', incremental: true },
+);
+const batches = await packBatch([{ inputs: ['icons/*.png'] }, { inputs: ['items/*.png'] }], {
+  concurrency: 2,
+});
+```
+
+`packBatch` returns results in input order and does no writing. Use separate directories for independent incremental tasks. Set `force: true` in the directory options to rebuild. Both `pack` and `split` support PNG levels 0–9 and filters `auto`, `on` and `off`. Defaults are 9 and `auto`. Enable `profile` to read stage times and per-image byte counts from `result.report.profile`.
+
 ## Documentation
 
 - [Project README](https://github.com/iulo/spritecrate#readme)

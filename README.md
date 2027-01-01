@@ -127,6 +127,34 @@ await writeOutput(result.files, { directory: 'dist/atlas' });
 
 See [examples/node-basic.mjs](examples/node-basic.mjs) for a complete example.
 
+### Build profiles and incremental output
+
+```sh
+npx @spritecrate/cli pack "assets/**/*.png" --out-dir dist/ui --png-level 7 --png-filter auto --incremental --profile --json
+```
+
+PNG defaults to lossless level 9. `auto` compares adaptive filtering on and off per page and takes the smaller PNG, choosing off on a tie. Pick `on` or `off` to encode once. Both pack and split accept levels 0–9. PNG controls are independent of `atlas.packMode`. To preview quickly, try level 3 with filtering off. To keep the normal layout, leave `packMode` at its default.
+
+```ts
+import { packBatch, packToDirectory } from '@spritecrate/node';
+
+const result = await packToDirectory(
+  { inputs: ['ui/*.png'], pngCompressionLevel: 7, pngFilter: 'auto', profile: true },
+  { directory: 'dist/ui', incremental: true },
+);
+console.log(result.report.cache, result.report.profile);
+
+const batches = await packBatch([{ inputs: ['icons/*.png'] }, { inputs: ['effects/*.png'] }], {
+  concurrency: 2,
+});
+```
+
+`packBatch` returns in-memory results in request order and defaults to two simultaneous requests. On failure, it stops assigning jobs, drains active ones and throws the earliest failed request in input order. See [the batch example](examples/node-batch.mjs) for separate output directories.
+
+Incremental packing checks input IDs, contents, resolved settings, tool and codec versions, platform and managed file hashes. A hit returns verified files without rewriting them. Changes rebuild the entire affected atlas. Keep one output directory per independent atlas. `--force` refreshes the cache and preserves protection for edited files. `--dry-run` always processes inputs without writing or updating the cache. Custom exporter functions bypass caching.
+
+`--profile` reports stage times in milliseconds, raw RGBA bytes, encoded image bytes and the selected PNG filter. Cache hits report verification time and the saved image statistics. The optional report never enters exported atlas data. For byte stability, JSON `meta.version` tracks the atlas format (0.3.0). Use `spritecrate --version` or `VERSION` for the tool release.
+
 ### Phaser 4
 
 Load the exported atlas with Phaser's `multiatlas` loader:
@@ -178,7 +206,7 @@ Phaser 4 is the primary target. The `phaser3` export remains available for compa
 
 ## Limitations
 
-- PNG and lossless WebP preserve alpha. JPEG output composites transparency onto black. PNG output encodes each page with adaptive row filtering on and off and keeps the smaller lossless result.
+- PNG and lossless WebP preserve alpha. JPEG output composites transparency onto black. By default, PNG output encodes each page with adaptive row filtering on and off and keeps the smaller lossless result.
 - The core and generic JSON exporters support rotation. Phaser 4/3 exports reject it because testing with Phaser 4.2.1 showed incorrect rendering of rotated frames.
 - No GUI, watch mode, or migration of upstream GUI project files yet.
 

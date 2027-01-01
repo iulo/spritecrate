@@ -15,6 +15,14 @@ npx @spritecrate/cli --help
 
 JSON configuration supports Schema completion. See the configuration reference for paths and export formats.
 
+Use `--png-level 0` through `--png-level 9` and `--png-filter auto|on|off` for PNG packing and splitting. Defaults are 9 and `auto`. Add `--profile` for stage timings and image byte counts.
+
+```sh
+npx @spritecrate/cli pack "assets/**/*.png" --incremental --png-level 7 --profile --json
+```
+
+Use one output directory per atlas. A verified hit skips rebuilding. Use `--force` to refresh the cache while retaining protection for edited files.
+
 ## Documentation
 
 - [Project README](https://github.com/iulo/spritecrate#readme)
