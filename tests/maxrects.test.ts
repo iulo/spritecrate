@@ -81,3 +81,25 @@ describe('MaxRects free list', () => {
     expect(budget.remaining).toBe(0);
   });
 });
+
+describe('repeated dimensions', () => {
+  it.each(HEURISTICS)('charges hits, misses and exhausted budgets under %s', (rule) => {
+    const bin = new MaxRects(10, 10, rule);
+    const entry = { round: 0, placement: undefined };
+    const first = bin.score(6, 7, true, undefined, entry, 1)!;
+    const exact = { remaining: 2 };
+    expect(bin.score(6, 7, true, exact, entry, 1)).toBe(first);
+    expect(exact.remaining).toBe(0);
+    const short = { remaining: 1 };
+    expect(bin.score(6, 7, true, short, entry, 1)).toBeUndefined();
+    expect(short.remaining).toBe(0);
+    bin.place(first);
+    const cost = rule === 'contact-point' ? 8 : 4;
+    const budget = { remaining: 2 * cost };
+    expect(bin.score(6, 7, true, budget, entry, 2)).toBeUndefined();
+    expect(bin.score(6, 7, true, budget, entry, 2)).toBeUndefined();
+    expect(budget.remaining).toBe(0);
+    const next = new MaxRects(10, 10, rule);
+    expect(next.score(6, 7, true, undefined, entry, 3)).toEqual(first);
+  });
+});

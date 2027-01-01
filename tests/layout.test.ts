@@ -229,3 +229,14 @@ describe('MaxRects strategies', () => {
     expect(bin.score(1, 1, false)).toBeDefined();
   });
 });
+
+it.each(['fast', 'best', 'deep'] as const)(
+  'keeps same-size sprites distinct across %s pages',
+  (packMode) => {
+    const inputs = Array.from({ length: 9 }, (_, i) => sprite(String(i), 6, 7, i + 1));
+    const options = { maxWidth: 14, maxHeight: 14, rotate: true, extrude: 0, padding: 0, packMode };
+    const result = check(inputs, options);
+    expect(result.pages).toHaveLength(3);
+    expect(pack({ sprites: inputs.reverse(), options })).toEqual(result);
+  },
+);

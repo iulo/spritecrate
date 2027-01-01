@@ -2,7 +2,7 @@ import { AtlasError, MAX_IMAGE_PIXELS, MAX_TOTAL_PIXELS } from './model.js';
 import type { ResolvedOptions } from './model.js';
 import { ceilPowerOfTwo, floorPowerOfTwo } from './options.js';
 import { MaxRects, HEURISTICS, comparePlacement } from './maxrects.js';
-import type { Heuristic, Placement, SearchBudget } from './maxrects.js';
+import type { Heuristic, Placement, ScoreEntry, SearchBudget } from './maxrects.js';
 import type { Prepared } from './preprocess.js';
 
 export interface Placed {
@@ -56,8 +56,38 @@ function dimensions(
   return [width, height];
 }
 
+interface SizedItem {
+  item: Prepared;
+  w: number;
+  h: number;
+  entry: ScoreEntry | undefined;
+}
+
+interface LayoutInput {
+  items: SizedItem[];
+  round: number;
+}
+
+function groupSizes(items: readonly Prepared[], options: ResolvedOptions): LayoutInput {
+  const first = new Map<string, SizedItem>();
+  const margin = 2 * options.extrude + options.padding;
+  const sized = items.map((item) => {
+    const w = item.width + margin,
+      h = item.height + margin;
+    const key = `${w},${h}`;
+    const previous = first.get(key);
+    const current: SizedItem = { item, w, h, entry: undefined };
+    if (previous) {
+      previous.entry ??= { round: 0, placement: undefined };
+      current.entry = previous.entry;
+    } else first.set(key, current);
+    return current;
+  });
+  return { items: sized, round: 0 };
+}
+
 function attempt(
-  items: readonly Prepared[],
+  input: LayoutInput,
   options: ResolvedOptions,
   capW: number,
   capH: number,
@@ -65,8 +95,8 @@ function attempt(
   maxPages = Infinity,
   budget?: SearchBudget,
 ): Plan | undefined {
-  if (items.some((item) => !fits(item, capW, capH, options))) return undefined;
-  const remaining = [...items],
+  if (input.items.some(({ item }) => !fits(item, capW, capH, options))) return undefined;
+  const remaining = [...input.items],
     pages: LayoutPage[] = [];
   let area = 0;
   let blocks = 0;
@@ -80,16 +110,13 @@ function attempt(
     const placed: Placed[] = [];
     while (remaining.length) {
       let best: { item: Prepared; placement: Placement; index: number } | undefined;
-      for (const [index, item] of remaining.entries()) {
-        const placement = bin.score(
-          item.width + 2 * options.extrude + options.padding,
-          item.height + 2 * options.extrude + options.padding,
-          options.rotate,
-          budget,
-        );
+      // Unique across all bins, pages and attempts in this plan.
+      const round = ++input.round;
+      for (const [index, sized] of remaining.entries()) {
+        const placement = bin.score(sized.w, sized.h, options.rotate, budget, sized.entry, round);
         if (!placement && budget?.remaining === 0) return undefined;
         if (placement && (!best || comparePlacement(placement, best.placement) < 0))
-          best = { item, placement, index };
+          best = { item: sized.item, placement, index };
       }
       if (!best) break;
       bin.place(best.placement);
@@ -145,9 +172,10 @@ export function planLayout(items: readonly Prepared[], options: ResolvedOptions)
         maxHeight: capH,
       },
     );
-  const baseline = attempt(items, options, capW, capH, 'short-side-fit')!;
+  const input = groupSizes(items, options);
+  const baseline = attempt(input, options, capW, capH, 'short-side-fit')!;
   if (options.packMode === 'fast' || items.length === 1) return baseline.pages;
-  const primary = search(items, options, baseline);
+  const primary = search(input, options, baseline);
   if (options.packMode !== 'deep' || options.fixedSize || options.powerOfTwo) return primary.pages;
 
   // Different caps shift the coarse grid and the refinement seeds. Keep the
@@ -164,7 +192,7 @@ export function planLayout(items: readonly Prepared[], options: ResolvedOptions)
       visited.add(key);
       const budget: SearchBudget = { remaining: STRATEGY_WORK[0] };
       const seed = attempt(
-        items,
+        input,
         options,
         width,
         height,
@@ -173,7 +201,7 @@ export function planLayout(items: readonly Prepared[], options: ResolvedOptions)
         budget,
       );
       if (!seed) continue;
-      const candidate = search(items, options, seed, budget.remaining);
+      const candidate = search(input, options, seed, budget.remaining);
       if (primary.valid && (candidate.area > primary.area || candidate.blocks > primary.blocks))
         continue;
       if (better(candidate, winner)) winner = candidate;
@@ -192,12 +220,13 @@ function better(candidate: Plan, current: Plan): boolean {
 }
 
 function search(
-  items: readonly Prepared[],
+  input: LayoutInput,
   options: ResolvedOptions,
   baseline: Plan,
   remaining: number = STRATEGY_WORK[0],
 ): Plan {
   const { capW, capH } = baseline;
+  const { items } = input;
   // Keep the pixel-area search trajectory independent of the final block score.
   let best = baseline;
   let winner = baseline;
@@ -222,13 +251,13 @@ function search(
   }));
   for (const [index, heuristic] of HEURISTICS.entries()) {
     if (index)
-      improve(attempt(items, options, capW, capH, heuristic, best.pages.length, budgets[index]));
+      improve(attempt(input, options, capW, capH, heuristic, best.pages.length, budgets[index]));
   }
   if (options.fixedSize) return winner;
   const minW =
     Math.max(
       ...items.map(
-        (item) =>
+        ({ item }) =>
           (options.rotate ? Math.min(item.width, item.height) : item.width) + 2 * options.extrude,
       ),
     ) +
@@ -236,18 +265,14 @@ function search(
   const minH =
     Math.max(
       ...items.map(
-        (item) =>
+        ({ item }) =>
           (options.rotate ? Math.min(item.width, item.height) : item.height) + 2 * options.extrude,
       ),
     ) +
     2 * options.border;
   // Match attempt(): each rectangle includes padding, and the bin has one
   // extra padding strip on each axis because the outer gap is cropped away.
-  const margin = 2 * options.extrude + options.padding;
-  const requiredArea = items.reduce(
-    (sum, item) => sum + (item.width + margin) * (item.height + margin),
-    0,
-  );
+  const requiredArea = items.reduce((sum, { w, h }) => sum + w * h, 0);
   const viable = (w: number, h: number): boolean =>
     (w - 2 * options.border + options.padding) *
       (h - 2 * options.border + options.padding) *
@@ -267,7 +292,7 @@ function search(
       const key = `${w},${h}`;
       if (visited.has(key) || !viable(w, h)) return;
       visited.add(key);
-      improve(attempt(items, options, w, h, heuristic, best.pages.length, budget));
+      improve(attempt(input, options, w, h, heuristic, best.pages.length, budget));
     };
     const reserve = budget.remaining / 4;
     for (const [w, h] of candidates) {

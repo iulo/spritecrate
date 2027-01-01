@@ -23,6 +23,13 @@ export interface Placement extends Rect {
   secondary: number;
 }
 
+// One entry per repeated (width, height) pair in a layout. Rotation policy
+// is constant for the layout. A miss is cached just like a valid placement.
+export interface ScoreEntry {
+  round: number;
+  placement: Placement | undefined;
+}
+
 export class MaxRects {
   private free: Rect[];
   private used: Rect[] = [];
@@ -35,7 +42,14 @@ export class MaxRects {
     this.free = [{ x: 0, y: 0, w: width, h: height }];
   }
 
-  score(w: number, h: number, rotate: boolean, budget?: SearchBudget): Placement | undefined {
+  score(
+    w: number,
+    h: number,
+    rotate: boolean,
+    budget?: SearchBudget,
+    entry?: ScoreEntry,
+    round = 0,
+  ): Placement | undefined {
     if (budget) {
       const cost =
         this.free.length *
@@ -47,6 +61,8 @@ export class MaxRects {
       }
       budget.remaining -= cost;
     }
+    // Charge even a cache hit so the search stops at the exact same candidate.
+    if (entry && entry.round === round) return entry.placement;
     let best: Placement | undefined;
     const orientations = rotate && w !== h ? 2 : 1;
     for (const rect of this.free) {
@@ -95,6 +111,10 @@ export class MaxRects {
         };
         if (!best || comparePlacement(candidate, best) < 0) best = candidate;
       }
+    }
+    if (entry) {
+      entry.round = round;
+      entry.placement = best;
     }
     return best;
   }
