@@ -1,3 +1,10 @@
+import {
+  astcEncoder,
+  encodeAstcPage,
+  resolvePackAstc,
+  type AstcPackOptions,
+  type AstcReport,
+} from './astc.js';
 import { performance } from 'node:perf_hooks';
 import {
   pack as packPixels,
@@ -11,7 +18,7 @@ import type { AtlasOptions, ExportFormat, Exporter, OutputFile, Report } from '@
 import { readInputs, decodeInputs } from './input.js';
 import { Profiler, type BuildProfile } from './profile.js';
 import { inputKey, type BuiltAtlas } from './incremental.js';
-import { writeIncremental, writeOutput } from './output.js';
+import { writeIncremental, writeAtlas } from './output.js';
 import { encodeImage, SCALE_METHODS, encodingOptions, type EncodingOptions } from './image.js';
 import type { ScaleMethod } from './image.js';
 import type { ImageInput } from './input.js';
@@ -19,6 +26,7 @@ import type { ImageInput } from './input.js';
 export interface PackRequest extends EncodingOptions {
   inputs: readonly (string | ImageInput)[];
   cwd?: string;
+  astc?: boolean | AstcPackOptions;
   atlas?: AtlasOptions;
   format?: ExportFormat | Exporter;
   scale?: number;
@@ -30,6 +38,7 @@ export interface PackOutput {
   report: Report & {
     durationMs: number;
     profile?: BuildProfile;
+    astc?: AstcReport[];
     cache?: 'hit' | 'miss' | 'forced';
   };
   warnings: string[];
@@ -65,8 +74,33 @@ async function runPack(request: PackRequest, output?: DirectoryOptions): Promise
   const options = resolveOptions(request.atlas);
   const encoding = encodingOptions(request, options.textureFormat);
   const profiler = encoding.profile ? new Profiler() : undefined;
+  const astc = resolvePackAstc(request.astc);
+  if (astc?.only && (request.pngCompressionLevel !== undefined || request.pngFilter !== undefined))
+    throw new AtlasError('INVALID_OPTIONS', 'PNG options cannot be used with ASTC-only output');
+  if (astc && options.textureFormat !== 'png')
+    throw new AtlasError(
+      'INVALID_OPTIONS',
+      'ASTC is incompatible with JPEG or WebP atlas settings',
+    );
   const warnings: string[] = [];
   const format = request.format ?? 'json-hash';
+  if (
+    astc?.only &&
+    typeof format === 'string' &&
+    ![
+      'json-hash',
+      'json-array',
+      'phaser3',
+      'phaser4',
+      'phaser-hash',
+      'phaser-array',
+      'pixijs',
+    ].includes(format)
+  )
+    throw new AtlasError(
+      'INVALID_OPTIONS',
+      'ASTC-only output requires JSON metadata or a custom exporter',
+    );
   const scale = request.scale ?? 1;
   const scaleMethod = request.scaleMethod ?? 'BILINEAR';
   if (!Number.isFinite(scale) || scale <= 0)
@@ -91,6 +125,8 @@ async function runPack(request: PackRequest, output?: DirectoryOptions): Promise
   const incremental = Boolean(output?.incremental || output?.force) && typeof format !== 'function';
   const sources = await readInputs(request.inputs, request.cwd ?? process.cwd(), incremental);
   profiler?.end('read');
+  const encoder = astc ? await astcEncoder() : undefined;
+  if (encoder) profiler?.end('astcSetup');
   async function build(): Promise<BuiltAtlas> {
     if (incremental) profiler?.end('cacheCheck');
     const sprites = await decodeInputs(sources, scale, scaleMethod);
@@ -99,19 +135,45 @@ async function runPack(request: PackRequest, output?: DirectoryOptions): Promise
     profiler?.end('pack');
     const images: BuiltAtlas['images'] = [];
     const files: OutputFile[] = [];
-    for (const page of result.pages) {
-      const data = await encodeImage(
-        page.pixels,
-        page.width,
-        page.height,
-        options.textureFormat,
-        encoding,
-        page.image,
-        incremental || profiler ? images : undefined,
-      );
-      files.push({ name: page.image, data });
+    if (!astc?.only) {
+      for (const page of result.pages) {
+        const data = await encodeImage(
+          page.pixels,
+          page.width,
+          page.height,
+          options.textureFormat,
+          encoding,
+          page.image,
+          incremental || profiler ? images : undefined,
+        );
+        files.push({ name: page.image, data });
+      }
+      profiler?.end('encode');
     }
-    profiler?.end('encode');
+    const textures: AstcReport[] = [];
+    if (astc && encoder) {
+      const { only, ...settings } = astc;
+      for (const [i, page] of result.pages.entries()) {
+        const name = only ? page.image.replace(/\.png$/, '.ktx') : page.image + '.astc.ktx';
+        const { file, report } = await encodeAstcPage(
+          name,
+          only ? undefined : files[i]!,
+          page,
+          settings,
+          encoder,
+        );
+        if (only) {
+          page.image = name;
+          page.pixelFormat =
+            'ASTC_' + settings.blockSize + (settings.colorSpace === 'srgb' ? '_SRGB' : '');
+        }
+        if (profiler || incremental)
+          images.push({ name, rawBytes: page.pixels.byteLength, encodedBytes: file.data.length });
+        files.push(file);
+        textures.push(report);
+      }
+      profiler?.end('astc');
+    }
     files.push(
       ...(typeof format === 'function'
         ? format(result.pages, options.name)
@@ -120,7 +182,7 @@ async function runPack(request: PackRequest, output?: DirectoryOptions): Promise
     if (new Set(files.map((file) => file.name)).size !== files.length)
       throw new AtlasError('INVALID_OPTIONS', 'Exporter produced duplicate output names');
     profiler?.end('export');
-    return { files, report: result.report, images };
+    return { files, report: result.report, images, ...(astc ? { astc: textures } : {}) };
   }
 
   let result: BuiltAtlas & { cache?: 'hit' | 'miss' | 'forced' };
@@ -133,11 +195,13 @@ async function runPack(request: PackRequest, output?: DirectoryOptions): Promise
       scaleMethod,
       pngCompressionLevel,
       pngFilter,
+      astc,
+      encoder: encoder?.identity,
     });
     result = await writeIncremental(output.directory, { key, force: output.force ?? false, build });
   } else {
     result = await build();
-    if (output) await writeOutput(result.files, { directory: output.directory });
+    if (output) await writeAtlas(output.directory, result);
   }
   if (output) profiler?.end(result.cache === 'hit' ? 'cacheCheck' : 'write');
   if (profiler) profiler.data.images = result.images;
@@ -145,6 +209,7 @@ async function runPack(request: PackRequest, output?: DirectoryOptions): Promise
     files: result.files,
     report: {
       ...result.report,
+      ...(result.astc ? { astc: result.astc } : {}),
       durationMs: performance.now() - start,
       ...(result.cache ? { cache: result.cache } : {}),
       ...(profiler ? { profile: profiler.data } : {}),

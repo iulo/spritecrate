@@ -39,7 +39,7 @@ export function exportAtlas(
       jsonFile(`${name}.json`, {
         textures: pages.map((page) => ({
           image: page.image,
-          format: pixelFormat(page.image),
+          format: page.pixelFormat ?? pixelFormat(page.image),
           size: { w: page.width, h: page.height },
           scale: 1,
           frames: page.frames.map((frame) => ({ filename: frame.id, ...frameData(frame) })),
@@ -67,7 +67,7 @@ export function exportAtlas(
         app: 'SpriteCrate',
         version: ATLAS_FORMAT_VERSION,
         image: page.image,
-        format: pixelFormat(page.image),
+        format: page.pixelFormat ?? pixelFormat(page.image),
         size: { w: page.width, h: page.height },
         scale: 1,
         ...(format === 'pixijs' && pages.length > 1

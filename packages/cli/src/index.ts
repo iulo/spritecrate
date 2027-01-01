@@ -18,6 +18,7 @@ import type {
   EncodingOptions,
   BuildProfile,
   PngFilter,
+  AstcPackOptions,
 } from '@spritecrate/node';
 import { loadConfig } from './config.js';
 
@@ -42,6 +43,14 @@ Usage: spritecrate pack [glob ...] [options]
   --padding <px>           Grid padding on each side of each cell
   --png-level <0-9>  Lossless PNG compression level (default: 9)
   --png-filter <mode>  auto (smaller file), on or off
+  --astc           Add an ASTC KTX 1 texture per PNG page (requires astcenc)
+  --astc-only      Write KTX and JSON without fallback PNGs
+  --astc-block <size>       2D block size (default: 4x4)
+  --astc-quality <preset>   fastest, fast, medium, thorough (default), verythorough, exhaustive
+  --astc-color-space <mode> linear (default) or srgb
+  --astc-flip-y             Flip KTX vertically
+  --astc-premultiply        Premultiply KTX alpha
+  --astc-min-psnr <dB>      Reject pages below this threshold (default: 0)
   --incremental    Skip verified unchanged pack outputs
   --force          Rebuild and refresh the pack cache
   --profile        Report stage times, raw/encoded bytes and PNG filters
@@ -75,6 +84,14 @@ async function main(): Promise<void> {
         image: { type: 'string' },
         'png-level': { type: 'string' },
         'png-filter': { type: 'string' },
+        astc: { type: 'boolean' },
+        'astc-only': { type: 'boolean' },
+        'astc-block': { type: 'string' },
+        'astc-quality': { type: 'string' },
+        'astc-color-space': { type: 'string' },
+        'astc-flip-y': { type: 'boolean' },
+        'astc-premultiply': { type: 'boolean' },
+        'astc-min-psnr': { type: 'string' },
         incremental: { type: 'boolean' },
         force: { type: 'boolean' },
         profile: { type: 'boolean' },
@@ -111,6 +128,7 @@ async function main(): Promise<void> {
       profile: Boolean(values.profile ?? config.profile),
     };
   }
+  const hasAstcFlag = Object.keys(values).some((key) => key === 'astc' || key.startsWith('astc-'));
   if (positionals[0] === 'split') {
     const packFlags = [
       'config',
@@ -126,7 +144,7 @@ async function main(): Promise<void> {
       'suffix',
       'suffix-initial-value',
     ];
-    if (packFlags.some((flag) => values[flag] !== undefined))
+    if (hasAstcFlag || packFlags.some((flag) => values[flag] !== undefined))
       throw new AtlasError('INVALID_OPTIONS', 'Pack options cannot be used with split');
     const input = positionals[1];
     if (!input || positionals.length !== 2)
@@ -187,7 +205,26 @@ async function main(): Promise<void> {
       ? {}
       : { suffixInitialValue: Number(values['suffix-initial-value']) }),
   };
+  const astc: AstcPackOptions = typeof config.astc === 'object' ? { ...config.astc } : {};
+  if (values.astc && values['astc-only'])
+    throw new AtlasError('INVALID_OPTIONS', 'Use either --astc or --astc-only');
+  if (values.astc) astc.only = false;
+  if (values['astc-only']) astc.only = true;
+  if (values['astc-flip-y']) astc.flipY = true;
+  if (values['astc-premultiply']) astc.premultiply = true;
+  if (typeof values['astc-block'] === 'string')
+    astc.blockSize = values['astc-block'] as NonNullable<AstcPackOptions['blockSize']>;
+  if (typeof values['astc-quality'] === 'string')
+    astc.quality = values['astc-quality'] as NonNullable<AstcPackOptions['quality']>;
+  if (typeof values['astc-color-space'] === 'string')
+    astc.colorSpace = values['astc-color-space'] as NonNullable<AstcPackOptions['colorSpace']>;
+  if (typeof values['astc-min-psnr'] === 'string') {
+    if (!values['astc-min-psnr'].trim())
+      throw new AtlasError('INVALID_OPTIONS', 'Expected a minimum PSNR');
+    astc.minimumPsnr = Number(values['astc-min-psnr']);
+  }
   const request = {
+    ...(config.astc || hasAstcFlag ? { astc } : {}),
     ...encoding(config),
     inputs,
     cwd: cliInputs.length ? process.cwd() : cwd,
@@ -213,6 +250,11 @@ async function main(): Promise<void> {
     process.stdout.write(
       `${values['dry-run'] ? 'Preview' : result.report.cache === 'hit' ? 'Reused' : 'Packed'}: ${result.report.inputCount} sprites → ${result.report.pageCount} pages (${(result.report.occupancy * 100).toFixed(1)}% content occupancy)\n`,
     );
+    for (const page of result.report.astc ?? []) {
+      process.stdout.write(
+        `${page.output} · ASTC ${page.blockSize}, ${page.ktxBytes} bytes, PSNR ${page.psnr.toFixed(2)} dB\n`,
+      );
+    }
     if (result.report.cache) process.stdout.write('Cache: ' + result.report.cache + '\n');
     printProfile(result.report.profile);
     for (const warning of result.warnings) process.stderr.write(`${warning}\n`);

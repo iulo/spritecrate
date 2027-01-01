@@ -58,6 +58,8 @@ export interface Frame {
 
 export interface AtlasPage {
   image: string;
+  /** Explicit pixel format for externally encoded textures in JSON descriptors. */
+  pixelFormat?: string;
   width: number;
   height: number;
   pixels: Uint8Array;
@@ -120,6 +122,7 @@ export type ErrorCode =
   | 'LIMIT_EXCEEDED'
   | 'INPUT_IO'
   | 'DECODE_FAILED'
+  | 'ASTC_FAILED'
   | 'OUTPUT_IO';
 
 export class AtlasError extends Error {

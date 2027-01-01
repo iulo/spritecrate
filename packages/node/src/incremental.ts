@@ -1,3 +1,4 @@
+import type { AstcReport } from './astc.js';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { VERSION } from '@spritecrate/core';
@@ -13,6 +14,7 @@ export interface Summary {
 }
 export interface BuiltAtlas extends Summary {
   files: OutputFile[];
+  astc?: AstcReport[];
 }
 export interface IncrementalBuild {
   key: string;

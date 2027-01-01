@@ -1,3 +1,5 @@
+export { ASTC_BLOCKS, ASTC_QUALITIES, encodeAstc } from './astc.js';
+export type { AstcOptions, AstcPackOptions, AstcReport, AstcOutput } from './astc.js';
 export { SCALE_METHODS } from './image.js';
 export type { ScaleMethod } from './image.js';
 export type { EncodingOptions, PngFilter } from './image.js';

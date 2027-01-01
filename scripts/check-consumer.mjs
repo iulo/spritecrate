@@ -113,12 +113,18 @@ try {
     path.join(temporary, 'consumer.ts'),
     `
 import { pack as packPixels } from '@spritecrate/core';
-import { pack, packBatch, packToDirectory, writeOutput, split, type PackRequest } from '@spritecrate/node';
+import { pack, packBatch, packToDirectory, writeOutput, split, encodeAstc,type PackRequest,type AstcReport } from '@spritecrate/node';
 const core = packPixels({ sprites: [{ id: 'x', width: 1, height: 1, pixels: new Uint8Array([1, 2, 3, 255]) }] });
 if (core.pages.length !== 1) throw new Error('core consumer failed');
 const result = await pack({ inputs: ['assets/*.png'], format: 'phaser4' });
 await writeOutput(result.files, { directory: 'sdk-output' });
 const request:PackRequest={inputs:['assets/*.png'],pngCompressionLevel:7,pngFilter:'off',profile:true};
+if(process.env.ASTCENC){
+  const compressed=await pack({inputs:request.inputs,astc:{only:true,blockSize:'5x5',quality:'fastest'}});
+  const page:AstcReport=compressed.report.astc![0];
+  const encoded=await encodeAstc(result.files[0],{blockSize:'5x5',quality:'fastest'});
+  if(page.sourceKind!=='rgba'||page.ktxSha256!==encoded.report.ktxSha256)throw new Error('ASTC SDK mismatch');
+}
 const batch=await packBatch([request,request],{concurrency:2});
 if(batch.length!==2||batch[1].report.profile?.images[0].pngFilter!=='off')throw new Error('batch profile missing');
 const output={directory:'incremental-output',incremental:true};
@@ -149,6 +155,31 @@ for (const format of ['pixijs', 'cocos2d'] as const) {
   run(['exec', 'tsc']);
   execFileSync(process.execPath, ['built/consumer.js'], { cwd: temporary, stdio: 'inherit' });
   run(['exec', 'spritecrate', 'pack', 'assets/*.png', '--out-dir', 'cli-output', '--json']);
+  if (process.env.ASTCENC) {
+    const { files, report } = JSON.parse(
+      run(
+        [
+          'exec',
+          'spritecrate',
+          'pack',
+          'assets/*.png',
+          '--astc-only',
+          '--astc-quality',
+          'fastest',
+          '--out-dir',
+          'compressed',
+          '--json',
+        ],
+        true,
+      ),
+    );
+    if (
+      files.length !== 2 ||
+      files[0].name !== 'atlas.ktx' ||
+      report.astc[0].ktxBytes !== files[0].bytes
+    )
+      throw new Error('ASTC CLI consumer failed');
+  }
   const incrementalArgs = [
     'exec',
     'spritecrate',

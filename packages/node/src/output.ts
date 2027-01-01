@@ -1,3 +1,4 @@
+import type { AstcReport } from './astc.js';
 import {
   cacheRecord,
   cachedSummary,
@@ -27,6 +28,7 @@ const LEGACY_NAMES = ['spritetunk', 'spritetuck', 'spritestow'];
 interface Entry {
   name: string;
   sha256: string;
+  astc?: AstcReport;
 }
 
 function safeName(name: unknown): name is string {
@@ -66,6 +68,17 @@ export async function writeOutput(
   await writeManaged(options, { files, names: validateFiles(files) });
 }
 
+export async function writeAtlas(directory: string, atlas: BuiltAtlas): Promise<void> {
+  await writeManaged(
+    { directory },
+    {
+      files: atlas.files,
+      names: validateFiles(atlas.files),
+      ...(atlas.astc ? { astc: atlas.astc } : {}),
+    },
+  );
+}
+
 function validateFiles(files: readonly OutputFile[]): Set<string> {
   const names = new Set<string>();
   for (const file of files) {
@@ -99,7 +112,9 @@ async function readVerified(
   return files;
 }
 
-type ManagedOutput = { files: readonly OutputFile[]; names: Set<string> } | IncrementalBuild;
+type ManagedOutput =
+  | { files: readonly OutputFile[]; names: Set<string>; astc?: AstcReport[] }
+  | IncrementalBuild;
 type BuildResult = BuiltAtlas & { cache: 'hit' | 'forced' | 'miss' };
 
 export async function writeIncremental(
@@ -181,7 +196,10 @@ async function writeManaged(
       const summary = job.force ? undefined : cachedSummary(record, job.key, previous);
       if (summary) {
         const verified = await readVerified(directory, previous);
-        if (verified) return { ...summary, files: verified, cache: 'hit' };
+        if (verified) {
+          const astc = previous.flatMap((entry) => (entry.astc ? [entry.astc] : []));
+          return { ...summary, files: verified, cache: 'hit', ...(astc.length ? { astc } : {}) };
+        }
       }
       result = { ...(await job.build()), cache: job.force ? 'forced' : 'miss' };
       files = result.files;
@@ -209,10 +227,21 @@ async function writeManaged(
         obsolete.push(entry.name);
     }
     stage = await mkdtemp(path.join(directory, '.spritecrate-stage-'));
-    const entries = files.map((file) => ({ name: file.name, sha256: digest(file.data) }));
+    // Bind each KTX record to the exact managed file. Incremental checksums
+    // cover these entries too, including the per-page encoding settings.
+    const stats = 'build' in job ? result?.astc : job.astc;
+    const textures = stats && new Map(stats.map((row) => [row.output, row]));
+    const entries = files.map((file) => ({
+      name: file.name,
+      sha256: digest(file.data),
+      astc: textures?.get(file.name),
+    }));
     const cache =
       result && 'build' in job
-        ? cacheRecord(job.key, entries, { report: result.report, images: result.images })
+        ? cacheRecord(job.key, entries, {
+            report: result.report,
+            images: result.images,
+          })
         : undefined;
     const manifest: OutputFile = {
       name: manifestName,
