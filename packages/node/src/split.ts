@@ -3,15 +3,16 @@ import path from 'node:path';
 import { AtlasError, MAX_SPRITES, MAX_TOTAL_PIXELS, split as splitPixels } from '@spritecrate/core';
 import type { GridOptions, OutputFile, SplitPage } from '@spritecrate/core';
 import { parseAtlas } from './atlas-metadata.js';
-import { decodeImage, encodeImage } from './image.js';
+import { Profiler, type BuildProfile } from './profile.js';
+import { decodeImage, encodeImage, encodingOptions, type EncodingOptions } from './image.js';
 
-export type SplitRequest = { cwd?: string; keepTrim?: boolean } & (
-  | { image: string | Uint8Array; grid: GridOptions }
-  | { atlas: string; image?: string | Uint8Array }
-);
+export type SplitRequest = EncodingOptions & { cwd?: string; keepTrim?: boolean } & (
+    | { image: string | Uint8Array; grid: GridOptions }
+    | { atlas: string; image?: string | Uint8Array }
+  );
 export interface SplitOutput {
   files: OutputFile[];
-  report: { frameCount: number; pageCount: number };
+  report: { frameCount: number; pageCount: number; profile?: BuildProfile };
 }
 
 async function readInput(file: string): Promise<Buffer> {
@@ -63,6 +64,8 @@ function outputName(id: string): string {
 }
 
 export async function split(request: SplitRequest): Promise<SplitOutput> {
+  const encoding = encodingOptions(request, 'png');
+  const profiler = encoding.profile ? new Profiler() : undefined;
   const cwd = request.cwd ?? process.cwd();
   let totalPixels = 0;
   const load = async (input: string | Uint8Array) => {
@@ -125,6 +128,7 @@ export async function split(request: SplitRequest): Promise<SplitOutput> {
     pageCount = pages.length;
     sprites = splitPixels({ pages, keepTrim });
   }
+  profiler?.end('loadAndSplit');
   const files: OutputFile[] = [];
   const names = new Set<string>();
   for (const sprite of sprites) {
@@ -134,8 +138,24 @@ export async function split(request: SplitRequest): Promise<SplitOutput> {
     names.add(name.toLowerCase());
     files.push({
       name,
-      data: await encodeImage(sprite.pixels, sprite.width, sprite.height, 'png'),
+      data: await encodeImage(
+        sprite.pixels,
+        sprite.width,
+        sprite.height,
+        'png',
+        encoding,
+        name,
+        profiler?.data.images,
+      ),
     });
   }
-  return { files, report: { frameCount: sprites.length, pageCount } };
+  profiler?.end('encode');
+  return {
+    files,
+    report: {
+      frameCount: sprites.length,
+      pageCount,
+      ...(profiler ? { profile: profiler.data } : {}),
+    },
+  };
 }

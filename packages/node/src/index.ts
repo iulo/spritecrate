@@ -1,8 +1,11 @@
 export { SCALE_METHODS } from './image.js';
 export type { ScaleMethod } from './image.js';
-export { pack } from './pack.js';
+export type { EncodingOptions, PngFilter } from './image.js';
+export type { BuildProfile, ImageStats } from './profile.js';
+export { packBatch } from './batch.js';
+export { pack, packToDirectory } from './pack.js';
 export { writeOutput } from './output.js';
-export type { PackRequest, PackOutput } from './pack.js';
+export type { PackRequest, PackOutput, DirectoryOptions } from './pack.js';
 export type { ImageInput } from './input.js';
 export {
   EXPORT_FORMATS,

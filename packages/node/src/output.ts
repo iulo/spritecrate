@@ -1,3 +1,9 @@
+import {
+  cacheRecord,
+  cachedSummary,
+  type IncrementalBuild,
+  type BuiltAtlas,
+} from './incremental.js';
 import { createHash } from 'node:crypto';
 import {
   copyFile,
@@ -57,6 +63,10 @@ export async function writeOutput(
   files: readonly OutputFile[],
   options: { directory: string; kind?: 'atlas' | 'sprites' },
 ): Promise<void> {
+  await writeManaged(options, { files, names: validateFiles(files) });
+}
+
+function validateFiles(files: readonly OutputFile[]): Set<string> {
   const names = new Set<string>();
   for (const file of files) {
     if (
@@ -71,6 +81,42 @@ export async function writeOutput(
     names.add(file.name.toLowerCase());
   }
   if (!files.length) throw new AtlasError('INVALID_OPTIONS', 'No output files supplied');
+  return names;
+}
+
+async function readVerified(
+  directory: string,
+  entries: Entry[],
+): Promise<OutputFile[] | undefined> {
+  const files: OutputFile[] = [];
+  for (const entry of entries) {
+    const target = path.join(directory, entry.name);
+    if (!(await regularFile(target))) return;
+    const data = await readFile(target);
+    if (digest(data) !== entry.sha256) return;
+    files.push({ name: entry.name, data: new Uint8Array(data) });
+  }
+  return files;
+}
+
+type ManagedOutput = { files: readonly OutputFile[]; names: Set<string> } | IncrementalBuild;
+type BuildResult = BuiltAtlas & { cache: 'hit' | 'forced' | 'miss' };
+
+export async function writeIncremental(
+  directory: string,
+  job: IncrementalBuild,
+): Promise<BuildResult> {
+  const result = await writeManaged({ directory }, job);
+  if (!result) throw new AtlasError('OUTPUT_IO', 'Incremental build returned no output');
+  return result;
+}
+
+// Cache lookup and commit share the same directory lock and rollback boundary.
+async function writeManaged(
+  options: { directory: string; kind?: 'atlas' | 'sprites' },
+  job: ManagedOutput,
+): Promise<BuildResult | undefined> {
+  let result: BuildResult | undefined;
   const manifestName = options.kind === 'sprites' ? '.spritecrate-split-manifest.json' : MANIFEST;
   const legacyNames = options.kind === 'sprites' ? [] : LEGACY_NAMES;
   const directory = path.resolve(options.directory);
@@ -109,12 +155,14 @@ export async function writeOutput(
       throw new AtlasError('OUTPUT_IO', 'Multiple current or legacy output manifests exist');
     const previousManifest = existingManifests[0];
     let previous: Entry[] = [];
+    let record: unknown;
     if (previousManifest) {
       const manifest = JSON.parse(
         await readFile(path.join(directory, previousManifest), 'utf8'),
       ) as {
         version: unknown;
         files: Entry[];
+        cache?: unknown;
       };
       if (
         manifest.version !== 1 ||
@@ -125,6 +173,21 @@ export async function writeOutput(
       )
         throw new AtlasError('OUTPUT_IO', 'Invalid output manifest');
       previous = manifest.files;
+      if (previousManifest === MANIFEST) record = manifest.cache;
+    }
+    let files: readonly OutputFile[];
+    let names: Set<string>;
+    if ('build' in job) {
+      const summary = job.force ? undefined : cachedSummary(record, job.key, previous);
+      if (summary) {
+        const verified = await readVerified(directory, previous);
+        if (verified) return { ...summary, files: verified, cache: 'hit' };
+      }
+      result = { ...(await job.build()), cache: job.force ? 'forced' : 'miss' };
+      files = result.files;
+      names = validateFiles(files);
+    } else {
+      ({ files, names } = job);
     }
     const old = new Map(previous.map((entry) => [entry.name, entry.sha256]));
     for (const file of files) {
@@ -146,10 +209,15 @@ export async function writeOutput(
         obsolete.push(entry.name);
     }
     stage = await mkdtemp(path.join(directory, '.spritecrate-stage-'));
+    const entries = files.map((file) => ({ name: file.name, sha256: digest(file.data) }));
+    const cache =
+      result && 'build' in job
+        ? cacheRecord(job.key, entries, { report: result.report, images: result.images })
+        : undefined;
     const manifest: OutputFile = {
       name: manifestName,
       data: new TextEncoder().encode(
-        `${JSON.stringify({ version: 1, files: files.map((file) => ({ name: file.name, sha256: digest(file.data) })) }, null, 2)}\n`,
+        `${JSON.stringify({ version: 1, files: entries, cache }, null, 2)}\n`,
       ),
     };
     const outputs = [...files, manifest];
@@ -206,4 +274,5 @@ export async function writeOutput(
     await rm(path.join(directory, LOCK), { force: true });
   }
   if (stage) await rm(stage, { recursive: true, force: true });
+  return result;
 }

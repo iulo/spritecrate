@@ -11,12 +11,11 @@ export interface ImageInput {
   data: Uint8Array;
 }
 
-export async function loadInputs(
+export async function readInputs(
   inputs: readonly (string | ImageInput)[],
   cwd: string,
-  scale: number,
-  scaleMethod: ScaleMethod,
-): Promise<Sprite[]> {
+  snapshot: boolean,
+): Promise<ImageInput[]> {
   if (!Array.isArray(inputs) || inputs.length === 0)
     throw new AtlasError('NO_INPUT', 'No inputs supplied');
   const sources: ImageInput[] = [];
@@ -30,7 +29,8 @@ export async function loadInputs(
     if (typeof input !== 'string') {
       if (!input || typeof input.id !== 'string' || !(input.data instanceof Uint8Array))
         throw new AtlasError('INVALID_INPUT', 'Expected glob string or { id, data: Uint8Array }');
-      add(input);
+      // A caller can reuse a buffer while the directory lock is being acquired.
+      add(snapshot ? { id: input.id, data: new Uint8Array(input.data) } : input);
       continue;
     }
     let matches: string[];
@@ -61,6 +61,14 @@ export async function loadInputs(
       }
     }
   }
+  return sources;
+}
+
+export async function decodeInputs(
+  sources: readonly ImageInput[],
+  scale: number,
+  scaleMethod: ScaleMethod,
+): Promise<Sprite[]> {
   const sprites: Sprite[] = [];
   let originalTotal = 0;
   let resizedTotal = 0;

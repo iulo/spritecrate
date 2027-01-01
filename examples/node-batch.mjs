@@ -1,23 +1,22 @@
-import { pack } from '@spritecrate/node';
+import { packBatch as run, writeOutput } from '@spritecrate/node';
 
-// Pass independent PackRequest objects. No files are written until the caller
-// decides to publish the returned outputs.
-export async function packBatch(requests) {
-  const results = [];
-  let next = 0;
-  let failure;
-  async function worker() {
-    while (!failure && next < requests.length) {
-      const index = next++;
-      try {
-        results[index] = await pack(requests[index]);
-      } catch (error) {
-        // Drain in-flight work and report the earliest failed input.
-        if (!failure || index < failure.index) failure = { index, error };
-      }
-    }
+// Keep the previous example import available to the batch benchmark.
+export { run as packBatch };
+
+export async function buildUI(cwd) {
+  const groups = ['ui', 'icons', 'effects'];
+  const results = await run(
+    groups.map((name) => ({
+      cwd,
+      inputs: [name + '/*.png'],
+      atlas: { name },
+      pngCompressionLevel: 7,
+      profile: true,
+    })),
+    { concurrency: 2 },
+  );
+  for (const [index, result] of results.entries()) {
+    await writeOutput(result.files, { directory: cwd + '/dist/' + groups[index] });
   }
-  await Promise.all([worker(), worker()]);
-  if (failure) throw failure.error;
-  return results;
+  return results.map((result) => result.report);
 }

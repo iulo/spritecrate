@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import type { ImageStats } from './profile.js';
 import { methods, ResizeStrategy } from '@jimp/plugin-resize';
 import { AtlasError, MAX_IMAGE_PIXELS } from '@spritecrate/core';
 import type { Sprite, TextureFormat } from '@spritecrate/core';
@@ -89,28 +90,78 @@ export async function decodeImage(
   }
 }
 
+export type PngFilter = 'auto' | 'on' | 'off';
+export interface EncodingOptions {
+  pngCompressionLevel?: number;
+  pngFilter?: PngFilter;
+  profile?: boolean;
+}
+
+export function encodingOptions(
+  request: EncodingOptions,
+  format: TextureFormat,
+): Required<EncodingOptions> {
+  if (
+    format !== 'png' &&
+    (request.pngCompressionLevel !== undefined || request.pngFilter !== undefined)
+  )
+    throw new AtlasError('INVALID_OPTIONS', 'PNG options require PNG output');
+  const { pngCompressionLevel = 9, pngFilter = 'auto', profile = false } = request;
+  if (!Number.isInteger(pngCompressionLevel) || pngCompressionLevel < 0 || pngCompressionLevel > 9)
+    throw new AtlasError('INVALID_OPTIONS', 'pngCompressionLevel must be an integer in [0, 9]');
+  if (!['auto', 'on', 'off'].includes(pngFilter))
+    throw new AtlasError('INVALID_OPTIONS', 'pngFilter must be auto, on or off');
+  if (typeof profile !== 'boolean')
+    throw new AtlasError('INVALID_OPTIONS', 'profile must be boolean');
+  return { pngCompressionLevel, pngFilter, profile };
+}
+
 export async function encodeImage(
   pixels: Uint8Array,
   width: number,
   height: number,
   format: TextureFormat,
+  options: Required<EncodingOptions>,
+  name: string,
+  stats?: ImageStats[],
 ): Promise<Uint8Array> {
   const image = sharp(pixels, { raw: { width, height, channels: 4 } });
+  let filter: 'on' | 'off' | undefined;
+  let bytes: Buffer;
   switch (format) {
     case 'png': {
-      const [unfiltered, filtered] = await Promise.all([
-        image.clone().png({ compressionLevel: 9, adaptiveFiltering: false }).toBuffer(),
-        image.clone().png({ compressionLevel: 9, adaptiveFiltering: true }).toBuffer(),
-      ]);
-      return new Uint8Array(filtered.length < unfiltered.length ? filtered : unfiltered);
+      const { pngCompressionLevel: compressionLevel, pngFilter } = options;
+      if (pngFilter === 'auto') {
+        const [unfiltered, filtered] = await Promise.all([
+          image.clone().png({ compressionLevel, adaptiveFiltering: false }).toBuffer(),
+          image.clone().png({ compressionLevel, adaptiveFiltering: true }).toBuffer(),
+        ]);
+        filter = filtered.length < unfiltered.length ? 'on' : 'off';
+        bytes = filter === 'on' ? filtered : unfiltered;
+      } else {
+        filter = pngFilter;
+        bytes = await image
+          .png({ compressionLevel, adaptiveFiltering: filter === 'on' })
+          .toBuffer();
+      }
+      break;
     }
     case 'webp':
-      image.webp({ lossless: true });
+      bytes = await image.webp({ lossless: true }).toBuffer();
       break;
     case 'jpeg':
     case 'jpg':
-      image.flatten({ background: '#000000' }).jpeg({ quality: 90, chromaSubsampling: '4:4:4' });
+      bytes = await image
+        .flatten({ background: '#000000' })
+        .jpeg({ quality: 90, chromaSubsampling: '4:4:4' })
+        .toBuffer();
       break;
   }
-  return new Uint8Array(await image.toBuffer());
+  stats?.push({
+    name,
+    rawBytes: pixels.byteLength,
+    encodedBytes: bytes.length,
+    ...(filter ? { pngFilter: filter } : {}),
+  });
+  return new Uint8Array(bytes);
 }
