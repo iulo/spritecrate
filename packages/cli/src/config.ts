@@ -3,9 +3,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Ajv } from 'ajv';
 import { AtlasError } from '@spritecrate/node';
-import type { AtlasOptions, ExportFormat, ScaleMethod } from '@spritecrate/node';
+import type { AtlasOptions, ExportFormat, ScaleMethod, EncodingOptions } from '@spritecrate/node';
 
-export interface Config {
+export interface Config extends EncodingOptions {
+  incremental?: boolean;
+  force?: boolean;
   inputs: string[];
   outDir: string;
   atlas?: AtlasOptions;

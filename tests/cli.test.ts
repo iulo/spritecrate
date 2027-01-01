@@ -178,3 +178,93 @@ describe('CLI subprocess', () => {
     ).rejects.toMatchObject({ code: 2, stderr: expect.stringContaining('INVALID_OPTIONS') });
   });
 });
+
+describe('PNG and incremental CLI', () => {
+  it('applies configuration, overrides, verified hits, dry runs and forced rebuilds', async () => {
+    const cwd = await setup();
+    await writeFile(
+      path.join(cwd, 'config.json'),
+      JSON.stringify({
+        inputs: ['*.png'],
+        pngCompressionLevel: 7,
+        pngFilter: 'on',
+        incremental: true,
+        profile: true,
+      }),
+    );
+    const run = async (...args: string[]) =>
+      JSON.parse(
+        (
+          await exec(
+            process.execPath,
+            [bin, 'pack', '--config', 'config.json', '--json', ...args],
+            { cwd },
+          )
+        ).stdout,
+      );
+    const dry = await run('--dry-run', '--force');
+    expect(dry.report.cache).toBeUndefined();
+    expect(await readdir(cwd)).not.toContain('dist');
+    const first = await run();
+    expect(first.report).toMatchObject({
+      cache: 'miss',
+      profile: { images: [{ pngFilter: 'on' }] },
+    });
+    expect((await run()).report.cache).toBe('hit');
+    const args = ['--png-level', '0', '--png-filter', 'off'];
+    const changed = await run(...args);
+    expect(changed.report).toMatchObject({
+      cache: 'miss',
+      profile: { images: [{ pngFilter: 'off' }] },
+    });
+    expect((await run(...args)).report.cache).toBe('hit');
+    expect((await run(...args, '--force')).report.cache).toBe('forced');
+  });
+  it('prints a standalone split profile', async () => {
+    const cwd = await setup();
+    const { stdout } = await exec(
+      process.execPath,
+      [
+        bin,
+        'split',
+        'a.png',
+        '--width',
+        '2',
+        '--height',
+        '3',
+        '--png-filter',
+        'off',
+        '--png-level',
+        '3',
+        '--profile',
+        '--dry-run',
+      ],
+      { cwd },
+    );
+    expect(stdout).toContain('PNG filter off');
+    expect(stdout).toContain('24 raw bytes');
+    expect(await readdir(cwd)).not.toContain('dist');
+  });
+  it.each([
+    ['pack', '--png-level', '10'],
+    ['pack', '--png-level', ''],
+    ['pack', '--png-filter', 'yes'],
+    ['pack', '--texture-format', 'jpg', '--png-level', '9'],
+    ['split', 'a.png', '--incremental'],
+    ['split', 'a.png', '--force'],
+  ])('rejects incompatible or invalid flags %s %s %s', async (...args: string[]) => {
+    await expect(
+      exec(process.execPath, [bin, ...args, '--json'], { cwd: await setup() }),
+    ).rejects.toMatchObject({ code: 2, stdout: expect.stringContaining('INVALID_OPTIONS') });
+  });
+  it('rejects invalid config before reading inputs', async () => {
+    const cwd = await setup();
+    await writeFile(
+      path.join(cwd, 'config.json'),
+      JSON.stringify({ pngCompressionLevel: 3.5, incremental: 'yes' }),
+    );
+    await expect(
+      exec(process.execPath, [bin, 'pack', '--config', 'config.json', '--json'], { cwd }),
+    ).rejects.toMatchObject({ code: 2, stdout: expect.stringContaining('INVALID_OPTIONS') });
+  });
+});

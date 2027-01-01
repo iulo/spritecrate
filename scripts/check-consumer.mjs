@@ -113,11 +113,19 @@ try {
     path.join(temporary, 'consumer.ts'),
     `
 import { pack as packPixels } from '@spritecrate/core';
-import { pack, writeOutput } from '@spritecrate/node';
+import { pack, packBatch, packToDirectory, writeOutput, split, type PackRequest } from '@spritecrate/node';
 const core = packPixels({ sprites: [{ id: 'x', width: 1, height: 1, pixels: new Uint8Array([1, 2, 3, 255]) }] });
 if (core.pages.length !== 1) throw new Error('core consumer failed');
 const result = await pack({ inputs: ['assets/*.png'], format: 'phaser4' });
 await writeOutput(result.files, { directory: 'sdk-output' });
+const request:PackRequest={inputs:['assets/*.png'],pngCompressionLevel:7,pngFilter:'off',profile:true};
+const batch=await packBatch([request,request],{concurrency:2});
+if(batch.length!==2||batch[1].report.profile?.images[0].pngFilter!=='off')throw new Error('batch profile missing');
+const output={directory:'incremental-output',incremental:true};
+await packToDirectory(request,output);
+if((await packToDirectory(request,output)).report.cache!=='hit')throw new Error('cache miss');
+const restored=await split({image:'assets/a.png',grid:{width:2,height:3},pngFilter:'on',profile:true});
+if(restored.report.profile?.images[0].pngFilter!=='on')throw new Error('split profile missing');
 for (const format of ['pixijs', 'cocos2d'] as const) {
   const output = await pack({ inputs: ['assets/*.png'], format });
   const suffix = format === 'cocos2d' ? '.plist' : '.json';
@@ -141,6 +149,26 @@ for (const format of ['pixijs', 'cocos2d'] as const) {
   run(['exec', 'tsc']);
   execFileSync(process.execPath, ['built/consumer.js'], { cwd: temporary, stdio: 'inherit' });
   run(['exec', 'spritecrate', 'pack', 'assets/*.png', '--out-dir', 'cli-output', '--json']);
+  const incrementalArgs = [
+    'exec',
+    'spritecrate',
+    'pack',
+    'assets/*.png',
+    '--out-dir',
+    'cli-cache',
+    '--incremental',
+    '--profile',
+    '--json',
+    '--png-level',
+    '3',
+    '--png-filter',
+    'off',
+  ];
+  for (const cache of ['miss', 'hit']) {
+    const { report } = JSON.parse(run(incrementalArgs, true));
+    if (report.cache !== cache || report.profile.images[0].pngFilter !== 'off')
+      throw new Error('CLI cache/profile mismatch');
+  }
   const json = JSON.parse(await readFile(path.join(temporary, 'cli-output', 'atlas.json'), 'utf8'));
   if (!json.frames['assets/a.png']) throw new Error('CLI consumer output is missing the frame');
   for (const format of ['pixijs', 'cocos2d']) {

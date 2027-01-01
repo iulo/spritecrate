@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util';
 import path from 'node:path';
 import {
   pack,
+  packToDirectory,
   split,
   writeOutput,
   AtlasError,
@@ -10,7 +11,14 @@ import {
   EXPORT_FORMATS,
   SCALE_METHODS,
 } from '@spritecrate/node';
-import type { ExportFormat, ScaleMethod, TextureFormat } from '@spritecrate/node';
+import type {
+  ExportFormat,
+  ScaleMethod,
+  TextureFormat,
+  EncodingOptions,
+  BuildProfile,
+  PngFilter,
+} from '@spritecrate/node';
 import { loadConfig } from './config.js';
 
 const help = `SpriteCrate ${VERSION} — texture atlas packer
@@ -32,6 +40,11 @@ Usage: spritecrate pack [glob ...] [options]
   --suffix-initial-value <n> Set the first page number
   --keep-trim              Split into the cropped size
   --padding <px>           Grid padding on each side of each cell
+  --png-level <0-9>  Lossless PNG compression level (default: 9)
+  --png-filter <mode>  auto (smaller file), on or off
+  --incremental    Skip verified unchanged pack outputs
+  --force          Rebuild and refresh the pack cache
+  --profile        Report stage times, raw/encoded bytes and PNG filters
   --dry-run        Process without writing files
   --json           Emit one JSON result to stdout
   --help           Show help
@@ -60,6 +73,11 @@ async function main(): Promise<void> {
         padding: { type: 'string' },
         'keep-trim': { type: 'boolean' },
         image: { type: 'string' },
+        'png-level': { type: 'string' },
+        'png-filter': { type: 'string' },
+        incremental: { type: 'boolean' },
+        force: { type: 'boolean' },
+        profile: { type: 'boolean' },
         'dry-run': { type: 'boolean' },
         json: { type: 'boolean' },
         help: { type: 'boolean' },
@@ -81,9 +99,23 @@ async function main(): Promise<void> {
     process.stdout.write(`${VERSION}\n`);
     return;
   }
+  const level = values['png-level'];
+  if (level !== undefined && (typeof level !== 'string' || !/^\d$/.test(level)))
+    throw new AtlasError('INVALID_OPTIONS', '--png-level must be a digit from 0 to 9');
+  function encoding(config: EncodingOptions = {}): EncodingOptions {
+    const pngCompressionLevel = level === undefined ? config.pngCompressionLevel : Number(level);
+    const pngFilter = (values['png-filter'] as PngFilter | undefined) ?? config.pngFilter;
+    return {
+      ...(pngCompressionLevel === undefined ? {} : { pngCompressionLevel }),
+      ...(pngFilter === undefined ? {} : { pngFilter }),
+      profile: Boolean(values.profile ?? config.profile),
+    };
+  }
   if (positionals[0] === 'split') {
     const packFlags = [
       'config',
+      'incremental',
+      'force',
       'name',
       'format',
       'texture-format',
@@ -100,7 +132,7 @@ async function main(): Promise<void> {
     if (!input || positionals.length !== 2)
       throw new AtlasError('INVALID_OPTIONS', 'split requires one atlas or image path');
     const grid = ['width', 'height', 'padding'].some((flag) => values[flag] !== undefined);
-    const options = { keepTrim: Boolean(values['keep-trim']) };
+    const options = { ...encoding(), keepTrim: Boolean(values['keep-trim']) };
     if (grid && (values.image !== undefined || values['keep-trim']))
       throw new AtlasError('INVALID_OPTIONS', 'Grid splitting does not use --image or --keep-trim');
     const result = await split(
@@ -127,6 +159,7 @@ async function main(): Promise<void> {
       process.stdout.write(
         `${values['dry-run'] ? 'Preview' : 'Split'}: ${result.report.frameCount} sprites from ${result.report.pageCount} pages\n`,
       );
+    if (!values.json) printProfile(result.report.profile);
     return;
   }
   if (positionals[0] !== 'pack')
@@ -154,7 +187,8 @@ async function main(): Promise<void> {
       ? {}
       : { suffixInitialValue: Number(values['suffix-initial-value']) }),
   };
-  const result = await pack({
+  const request = {
+    ...encoding(config),
     inputs,
     cwd: cliInputs.length ? process.cwd() : cwd,
     atlas,
@@ -162,18 +196,47 @@ async function main(): Promise<void> {
     scale: values.scale === undefined ? (config.scale ?? 1) : Number(values.scale),
     scaleMethod:
       (values['scale-method'] as ScaleMethod | undefined) ?? config.scaleMethod ?? 'BILINEAR',
-  });
+  };
   const directory =
     values['out-dir'] !== undefined
       ? path.resolve(values['out-dir'] as string)
       : path.resolve(cwd, config.outDir ?? 'dist/atlas');
-  if (!values['dry-run']) await writeOutput(result.files, { directory });
+  const result = values['dry-run']
+    ? await pack(request)
+    : await packToDirectory(request, {
+        directory,
+        incremental: Boolean(values.incremental ?? config.incremental),
+        force: Boolean(values.force ?? config.force),
+      });
   if (values.json) printResult(result, Boolean(values['dry-run']));
   else {
     process.stdout.write(
-      `${values['dry-run'] ? 'Preview' : 'Packed'}: ${result.report.inputCount} sprites → ${result.report.pageCount} pages (${(result.report.occupancy * 100).toFixed(1)}% content occupancy)\n`,
+      `${values['dry-run'] ? 'Preview' : result.report.cache === 'hit' ? 'Reused' : 'Packed'}: ${result.report.inputCount} sprites → ${result.report.pageCount} pages (${(result.report.occupancy * 100).toFixed(1)}% content occupancy)\n`,
     );
+    if (result.report.cache) process.stdout.write('Cache: ' + result.report.cache + '\n');
+    printProfile(result.report.profile);
     for (const warning of result.warnings) process.stderr.write(`${warning}\n`);
+  }
+}
+
+function printProfile(profile?: BuildProfile): void {
+  if (!profile) return;
+  process.stdout.write(
+    Object.entries(profile.timingsMs)
+      .map(([stage, time]) => stage + ' ' + time.toFixed(2) + ' ms')
+      .join(', ') + '\n',
+  );
+  for (const image of profile.images) {
+    process.stdout.write(
+      image.name +
+        ' ' +
+        image.rawBytes +
+        ' raw bytes → ' +
+        image.encodedBytes +
+        ' bytes' +
+        (image.pngFilter ? ' (PNG filter ' + image.pngFilter + ')' : '') +
+        '\n',
+    );
   }
 }
 
