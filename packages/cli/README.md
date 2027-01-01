@@ -23,6 +23,17 @@ npx @spritecrate/cli pack "assets/**/*.png" --incremental --png-level 7 --profil
 
 Use one output directory per atlas. A verified hit skips rebuilding. Use `--force` to refresh the cache while retaining protection for edited files.
 
+### ASTC textures
+
+Install [Arm astcenc](https://github.com/ARM-software/astc-encoder/releases) on PATH or set `ASTCENC` to its executable. Ordinary builds require no extra tool.
+
+```sh
+spritecrate pack 'assets/*.png' --name ui --astc --astc-block 6x6
+spritecrate pack 'assets/*.png' --name ui --astc-only --astc-block 6x6
+```
+
+Pass `astc: true` to add a KTX 1 sidecar to each PNG, or `astc: { only: true, blockSize: '6x6' }` for KTX and JSON without a fallback image. The latter requires a compatible loader. See [the ASTC guide](https://github.com/iulo/spritecrate/blob/main/docs/astc.md) and [SDK example](https://github.com/iulo/spritecrate/blob/main/examples/node-astc.mjs).
+
 ## Documentation
 
 - [Project README](https://github.com/iulo/spritecrate#readme)

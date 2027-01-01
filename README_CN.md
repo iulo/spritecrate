@@ -152,6 +152,17 @@ const batches = await packBatch([{ inputs: ['icons/*.png'] }, { inputs: ['effect
 
 `--incremental` 只在输入、配置、版本和输出校验均通过时跳过打包。使用 `--force` 强制重建并更新缓存，仍保留手工修改保护。`--profile` 输出阶段耗时、原始 RGBA 字节数、编码字节数和实际选择的 PNG 滤波策略。JSON 中的 `meta.version` 表示图集格式版本，保持 0.3.0。查询工具版本请使用 `spritecrate --version` 或 `VERSION`。
 
+### ASTC 图集
+
+把 [Arm astcenc](https://github.com/ARM-software/astc-encoder/releases) 加入 PATH 或用环境变量 `ASTCENC` 指定可执行文件。普通打包无需安装它。
+
+```sh
+spritecrate pack 'assets/*.png' --name ui --astc --astc-block 6x6
+spritecrate pack 'assets/*.png' --name ui --astc-only --astc-block 6x6
+```
+
+SDK 请求顶层设置 `astc: true`，每页额外生成一份 KTX 1 纹理。设置 `astc: { only: true, blockSize: '6x6' }` 仅输出 KTX 和描述文件，需要加载器支持 ASTC。详见[配置说明](docs/configuration.md)和[接入示例](examples/node-astc.mjs)。
+
 ### Phaser 4
 
 使用 Phaser 4 的 `multiatlas` 加载器读取导出的图集：

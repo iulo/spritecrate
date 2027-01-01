@@ -72,6 +72,22 @@ JSON 配置把以下选项写在顶层。SDK 使用 `pack(request)` 和 `split(r
 
 导出 JSON 的 `meta.version` 保留图集格式版本 0.3.0，保证默认输出兼容。工具版本由 CLI 的 `--version` 和 SDK 的 `VERSION` 提供。
 
+## ASTC 纹理
+
+`pack`、`packToDirectory`、`packBatch` 的单项请求和 CLI JSON 配置共用顶层 `astc`。环境变量 `ASTCENC` 或 PATH 提供 Arm astcenc，实测 5.7.1。工具不会自动下载或执行配置文件指定的程序。未开启时不检查编码器。
+
+| SDK / JSON       | CLI          | 以 ui 图集为例                                       |
+| ---------------- | ------------ | ---------------------------------------------------- |
+| 省略或 false     | 无 ASTC 参数 | ui.png、ui.json                                      |
+| true 或配置对象  | --astc       | ui.png、ui.png.astc.ktx、ui.json，描述文件仍指向 PNG |
+| { "only": true } | --astc-only  | ui.ktx、ui.json，描述文件直接指向 KTX                |
+
+对象还接受 `blockSize`（默认 4x4）、`quality`（thorough）、`colorSpace`（linear 或 srgb）、`flipY`、`premultiply`（均默认 false）和 `minimumPsnr`（默认 0，单位 dB）。参数只影响纹理编码，排布评分仍由 `atlas.blockAlignment` 控制。CLI 参数和全部默认值见 [ASTC 说明](astc.md)。
+
+双份输出允许加载器按设备能力选择对应纹理。仅 KTX 时不执行兜底 PNG 编码，支持通用 JSON、Phaser、PixiJS 和自定义描述文件导出器，加载端必须自行支持 KTX 和目标压缩块。不支持同时指定 PNG 控制选项。两种模式均不与 JPEG/WebP 目标格式混用。
+
+每页写入前检查 KTX 头、尺寸、块数据并回读画质。目录写入会把记录放在受管清单对应 KTX 条目的 `astc` 字段，SDK 也可读取 `report.astc`。双份输出的源哈希取自 PNG 文件，仅 KTX 时取自变换前的图集 RGBA。需要额外裁切、减色时，可将最终图交给 `encodeAstc`，将报告写入项目自己的来源记录。见 [JSON 配置示例](../examples/astc.config.json)。
+
 ## Atlas 选项
 
 | 字段                | 默认值                        | 语义                                              |

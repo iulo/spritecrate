@@ -155,6 +155,17 @@ Incremental packing checks input IDs, contents, resolved settings, tool and code
 
 `--profile` reports stage times in milliseconds, raw RGBA bytes, encoded image bytes and the selected PNG filter. Cache hits report verification time and the saved image statistics. The optional report never enters exported atlas data. For byte stability, JSON `meta.version` tracks the atlas format (0.3.0). Use `spritecrate --version` or `VERSION` for the tool release.
 
+### ASTC textures
+
+Install [Arm astcenc](https://github.com/ARM-software/astc-encoder/releases) on PATH or set `ASTCENC` to its executable. Ordinary builds require no extra tool.
+
+```sh
+spritecrate pack 'assets/*.png' --name ui --astc --astc-block 6x6
+spritecrate pack 'assets/*.png' --name ui --astc-only --astc-block 6x6
+```
+
+Pass `astc: true` to add a KTX 1 sidecar to each PNG, or `astc: { only: true, blockSize: '6x6' }` for KTX and JSON without a fallback image. The latter requires a compatible loader. See [the ASTC guide](docs/astc.md) and [SDK example](examples/node-astc.mjs).
+
 ### Phaser 4
 
 Load the exported atlas with Phaser's `multiatlas` loader:

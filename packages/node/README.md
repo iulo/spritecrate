@@ -35,6 +35,17 @@ const batches = await packBatch([{ inputs: ['icons/*.png'] }, { inputs: ['items/
 
 `packBatch` returns results in input order and does no writing. Use separate directories for independent incremental tasks. Set `force: true` in the directory options to rebuild. Both `pack` and `split` support PNG levels 0–9 and filters `auto`, `on` and `off`. Defaults are 9 and `auto`. Enable `profile` to read stage times and per-image byte counts from `result.report.profile`.
 
+### ASTC textures
+
+Install [Arm astcenc](https://github.com/ARM-software/astc-encoder/releases) on PATH or set `ASTCENC` to its executable. Ordinary builds require no extra tool.
+
+```sh
+spritecrate pack 'assets/*.png' --name ui --astc --astc-block 6x6
+spritecrate pack 'assets/*.png' --name ui --astc-only --astc-block 6x6
+```
+
+Pass `astc: true` to add a KTX 1 sidecar to each PNG, or `astc: { only: true, blockSize: '6x6' }` for KTX and JSON without a fallback image. The latter requires a compatible loader. See [the ASTC guide](https://github.com/iulo/spritecrate/blob/main/docs/astc.md) and [SDK example](https://github.com/iulo/spritecrate/blob/main/examples/node-astc.mjs).
+
 ## Documentation
 
 - [Project README](https://github.com/iulo/spritecrate#readme)
