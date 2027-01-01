@@ -114,35 +114,49 @@ export class MaxRects {
   place(used: Rect): void {
     if (this.heuristic === 'contact-point') this.used.push(used);
     const next: Rect[] = [];
+    const cuts: number[] = [];
+    const right = used.x + used.w,
+      bottom = used.y + used.h;
     for (const free of this.free) {
       if (
         used.x >= free.x + free.w ||
-        used.x + used.w <= free.x ||
+        right <= free.x ||
         used.y >= free.y + free.h ||
-        used.y + used.h <= free.y
+        bottom <= free.y
       ) {
         next.push(free);
         continue;
       }
-      if (used.x > free.x) next.push({ ...free, w: used.x - free.x });
-      if (used.x + used.w < free.x + free.w)
-        next.push({ ...free, x: used.x + used.w, w: free.x + free.w - used.x - used.w });
-      if (used.y > free.y) next.push({ ...free, h: used.y - free.y });
-      if (used.y + used.h < free.y + free.h)
-        next.push({ ...free, y: used.y + used.h, h: free.y + free.h - used.y - used.h });
+      const { x, y, w, h } = free;
+      const start = next.length;
+      if (used.x > x) next.push({ x, y, w: used.x - x, h });
+      if (right < x + w) next.push({ x: right, y, w: x + w - right, h });
+      if (used.y > y) next.push({ x, y, w, h: used.y - y });
+      if (bottom < y + h) next.push({ x, y: bottom, w, h: y + h - bottom });
+      for (let i = start; i < next.length; i++) cuts.push(i);
     }
-    this.free = next.filter(
-      (a, i) =>
-        !next.some(
-          (b, j) =>
-            i !== j &&
+    // Survivors were already maximal. A cut is a subset of its parent, so
+    // it cannot contain a survivor. Only cuts need a containment check.
+    this.free.length = 0;
+    let cut = 0;
+    outer: for (let i = 0; i < next.length; i++) {
+      const a = next[i]!;
+      if (i === cuts[cut]) {
+        cut++;
+        for (let j = 0; j < next.length; j++) {
+          const b = next[j]!;
+          if (
             a.x >= b.x &&
             a.y >= b.y &&
             a.x + a.w <= b.x + b.w &&
             a.y + a.h <= b.y + b.h &&
-            (a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h || j < i),
-        ),
-    );
+            (j < i || a.w < b.w || a.h < b.h)
+          )
+            continue outer;
+        }
+      }
+      this.free.push(a);
+    }
   }
 }
 
