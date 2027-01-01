@@ -109,19 +109,23 @@ function attempt(
     );
     const placed: Placed[] = [];
     while (remaining.length) {
-      let best: { item: Prepared; placement: Placement; index: number } | undefined;
+      let best: Placement | undefined;
+      let bestIndex = -1;
       // Unique across all bins, pages and attempts in this plan.
       const round = ++input.round;
-      for (const [index, sized] of remaining.entries()) {
+      for (let index = 0; index < remaining.length; index++) {
+        const sized = remaining[index]!;
         const placement = bin.score(sized.w, sized.h, options.rotate, budget, sized.entry, round);
         if (!placement && budget?.remaining === 0) return undefined;
-        if (placement && (!best || comparePlacement(placement, best.placement) < 0))
-          best = { item: sized.item, placement, index };
+        if (placement && (!best || comparePlacement(placement, best) < 0)) {
+          best = placement;
+          bestIndex = index;
+        }
       }
       if (!best) break;
-      bin.place(best.placement);
-      placed.push(best);
-      remaining.splice(best.index, 1);
+      bin.place(best);
+      placed.push({ item: remaining[bestIndex]!.item, placement: best });
+      remaining.splice(bestIndex, 1);
     }
     if (!placed.length) return undefined;
     const [width, height] = dimensions(placed, capW, capH, options);

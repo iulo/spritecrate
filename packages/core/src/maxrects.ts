@@ -48,7 +48,7 @@ export class MaxRects {
     rotate: boolean,
     budget?: SearchBudget,
     entry?: ScoreEntry,
-    round = 0,
+    round?: number,
   ): Placement | undefined {
     if (budget) {
       const cost =
@@ -65,11 +65,13 @@ export class MaxRects {
     if (entry && entry.round === round) return entry.placement;
     let best: Placement | undefined;
     const orientations = rotate && w !== h ? 2 : 1;
-    for (const rect of this.free) {
-      for (let orientation = 0; orientation < orientations; orientation++) {
-        const rotated = orientation === 1;
-        const width = rotated ? h : w,
-          height = rotated ? w : h;
+    // comparePlacement resolves orientation ties explicitly.
+    for (let orientation = 0; orientation < orientations; orientation++) {
+      const rotated = orientation === 1;
+      const width = rotated ? h : w,
+        height = rotated ? w : h;
+      for (let i = 0; i < this.free.length; i++) {
+        const rect = this.free[i]!;
         if (width > rect.w || height > rect.h) continue;
         const short = Math.min(rect.w - width, rect.h - height);
         const long = Math.max(rect.w - width, rect.h - height);
@@ -112,7 +114,7 @@ export class MaxRects {
         if (!best || comparePlacement(candidate, best) < 0) best = candidate;
       }
     }
-    if (entry) {
+    if (entry && round !== undefined) {
       entry.round = round;
       entry.placement = best;
     }
