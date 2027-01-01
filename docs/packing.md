@@ -62,3 +62,52 @@ OR-Tools environment, commands, input format and status meanings. It is not
 part of the runtime packages and adds no SDK dependency.
 
 References: [upstream sources](upstream.md), [MaxRects reference implementation and survey](https://github.com/juj/RectangleBinPack), [TexturePacker packing settings](https://www.codeandweb.com/texturepacker/documentation/texture-settings#layout).
+
+## Measuring layout and batch packing
+
+Run these commands from the workspace root. The layout benchmark compiles the
+internal planner into a local cache and measures only geometry. It uses 16
+seeded cases by default. To compare revisions, use the same input and compare
+the digest for each mode. The digest covers page dimensions, block counts,
+input order within each page, positions, orientation and scores.
+
+```sh
+pnpm exec tsc -p packages/core/tsconfig.json --noEmit false --outDir .cache/layout
+node benchmarks/layout.mjs
+node benchmarks/layout.mjs path/to/cases.json
+```
+
+The optional input follows the offline benchmark format. Each entry in
+`cases` contains `rectangles` with `width` and `height` in stable ID order
+and `options` with atlas settings plus optional `blockWidth` and `blockHeight`.
+Use already trimmed, deduplicated rectangles that fit the page limits.
+
+For independent atlases, [packBatch](../examples/node-batch.mjs) runs at most
+two SDK calls at once. It returns results in request order, stops scheduling
+on failure and waits for both workers before reporting the first error in
+input order. Keep writes separate and use distinct output paths.
+
+```js
+import { packBatch } from './examples/node-batch.mjs';
+
+const outputs = await packBatch([
+  { inputs: ['ui/*.png'], atlas: { name: 'ui' } },
+  { inputs: ['icons/*.png'], atlas: { name: 'icons' } },
+]);
+```
+
+Save the request array as JSON, with input globs relative to the working
+directory or each request's `cwd`. For in-memory benchmarks, each input
+can also be an object containing `id` and base64-encoded `data` in this JSON
+file. The benchmark converts these strings to bytes before timing.
+
+```sh
+pnpm build
+node benchmarks/batch.mjs requests.json
+```
+
+The batch benchmark runs serial and two-way packing in separate Node
+processes. Each performs one warmup and five timed iterations. It checks
+ordered file names and SHA-256 digests, then reports median elapsed time
+and peak RSS per process. The peak includes fixture setup and warmup.
+Memory and speed depend on input order, image sizes and native thread pools.
