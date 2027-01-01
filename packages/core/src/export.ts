@@ -2,7 +2,7 @@ import { frameData, jsonFile, replaceExtension, pixelFormat } from './export-tex
 import { exportAdditional, restrictedFormats } from './export-additional.js';
 import { exportCocos } from './export-cocos.js';
 import { AtlasError, EXPORT_FORMATS } from './model.js';
-import { VERSION } from './version.js';
+import { ATLAS_FORMAT_VERSION } from './version.js';
 import type { AtlasPage, ExportFormat, OutputFile } from './model.js';
 
 export function exportAtlas(
@@ -44,7 +44,7 @@ export function exportAtlas(
           scale: 1,
           frames: page.frames.map((frame) => ({ filename: frame.id, ...frameData(frame) })),
         })),
-        meta: { app: 'SpriteCrate', version: VERSION },
+        meta: { app: 'SpriteCrate', version: ATLAS_FORMAT_VERSION },
       }),
     ];
   }
@@ -65,7 +65,7 @@ export function exportAtlas(
           : page.frames.map((frame) => ({ filename: frame.id, ...frameData(frame) })),
       meta: {
         app: 'SpriteCrate',
-        version: VERSION,
+        version: ATLAS_FORMAT_VERSION,
         image: page.image,
         format: pixelFormat(page.image),
         size: { w: page.width, h: page.height },

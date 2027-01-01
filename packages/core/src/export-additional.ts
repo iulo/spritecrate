@@ -9,7 +9,7 @@ import {
 } from './export-text.js';
 import { AtlasError } from './model.js';
 import type { AtlasPage, ExportFormat, Frame, OutputFile } from './model.js';
-import { VERSION } from './version.js';
+import { ATLAS_FORMAT_VERSION } from './version.js';
 
 export function restrictedFormats(format: ExportFormat): { trim: boolean; rotate: boolean } {
   const trim = format !== 'old-css' && format !== 'egret2d';
@@ -96,7 +96,7 @@ function godot(page: AtlasPage, tileset: boolean): OutputFile {
     ],
     meta: {
       app: 'https://github.com/iulo/spritecrate',
-      version: VERSION,
+      version: ATLAS_FORMAT_VERSION,
       format: pixelFormat(page.image),
     },
   });
@@ -201,7 +201,7 @@ export function exportAdditional(
           frames: frames((frame) => ({ ...frameData(frame), pivot: { x: 0.5, y: 0.5 } })),
           meta: {
             app: 'https://github.com/iulo/spritecrate',
-            version: VERSION,
+            version: ATLAS_FORMAT_VERSION,
             image: page.image,
             format: pixelFormat(page.image),
             size: { w: page.width, h: page.height },
